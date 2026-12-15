@@ -4,49 +4,41 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import com.example.tempo.data.AppStateRepository
+import com.example.tempo.data.tempoDataStore
+import com.example.tempo.domain.SystemClock
+import com.example.tempo.ui.home.HomeRoute
+import com.example.tempo.ui.home.HomeViewModel
+import com.example.tempo.ui.home.HomeViewModelFactory
 import com.example.tempo.ui.theme.TempoTheme
 
 class MainActivity : ComponentActivity() {
+    private val homeViewModel: HomeViewModel by viewModels {
+        HomeViewModelFactory(
+            repository = AppStateRepository(applicationContext.tempoDataStore, SystemClock()),
+            clock = SystemClock(),
+        )
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            TempoTheme {
-                Scaffold { innerPadding ->
-                    Surface(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                        HomePlaceholder()
-                    }
-                }
-            }
+            TempoApp(homeViewModel)
         }
     }
 }
 
 @Composable
-private fun HomePlaceholder() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text = "Tempo", style = MaterialTheme.typography.headlineMedium)
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun HomePlaceholderPreview() {
+private fun TempoApp(homeViewModel: HomeViewModel) {
     TempoTheme {
-        HomePlaceholder()
+        HomeRoute(
+            viewModel = homeViewModel,
+            onOpenAppUpdates = {},
+            onOpenFaq = {},
+            onOpenSettings = {},
+        )
     }
 }
