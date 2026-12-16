@@ -86,7 +86,7 @@ fun HomeScreen(
                 onOpenAppUpdates = onOpenAppUpdates,
                 onOpenFaq = onOpenFaq,
                 onOpenSettings = onOpenSettings,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = 4.dp),
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
