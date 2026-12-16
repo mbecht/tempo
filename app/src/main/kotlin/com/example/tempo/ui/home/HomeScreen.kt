@@ -14,7 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -22,6 +24,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tempo.domain.SectionType
+import com.example.tempo.ui.components.AccessibilityLiveRegion
 import com.example.tempo.ui.theme.TempoTheme
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -46,6 +49,7 @@ fun HomeRoute(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var announcement by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         viewModel.completionEvents.collect {
@@ -61,9 +65,14 @@ fun HomeRoute(
         }
     }
 
+    LaunchedEffect(Unit) {
+        viewModel.accessibilityAnnouncements.collect { announcement = it }
+    }
+
     HomeScreen(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
+        announcement = announcement,
         onComplete = viewModel::completeSection,
         onOpenAppUpdates = onOpenAppUpdates,
         onOpenFaq = onOpenFaq,
@@ -79,6 +88,7 @@ fun HomeScreen(
     onOpenAppUpdates: () -> Unit,
     onOpenFaq: () -> Unit,
     onOpenSettings: () -> Unit,
+    announcement: String = "",
 ) {
     Scaffold(
         topBar = {
@@ -100,6 +110,7 @@ fun HomeScreen(
                     .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            AccessibilityLiveRegion(announcement)
             uiState.sections.forEach { section ->
                 SectionCard(
                     state = section,
