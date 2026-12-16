@@ -20,6 +20,7 @@ data class SectionState(
     @Serializable(with = InstantSerializer::class) val phaseStart: Instant,
     @Serializable(with = DurationSerializer::class) val phaseDuration: Duration,
     val windowOpenedNotified: Boolean = false,
+    val closingSoonNotified: Boolean = false,
 ) {
     init {
         require(level in 1..MAX_LEVEL) { "level must be in 1..$MAX_LEVEL, was $level" }

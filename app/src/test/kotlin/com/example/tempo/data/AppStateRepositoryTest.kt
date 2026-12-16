@@ -1,10 +1,12 @@
 package com.example.tempo.data
 
 import app.cash.turbine.test
+import com.example.tempo.domain.AppState
 import com.example.tempo.domain.FakeClock
 import com.example.tempo.domain.Phase
 import com.example.tempo.domain.SectionType
 import com.example.tempo.domain.Settings
+import com.example.tempo.notifications.NotificationRescheduler
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,6 +14,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+
+private class RecordingRescheduler : NotificationRescheduler {
+    val calls = mutableListOf<AppState>()
+
+    override fun reschedule(appState: AppState) {
+        calls.add(appState)
+    }
+}
 
 class AppStateRepositoryTest {
     private val now = Instant.parse("2026-01-01T00:00:00Z")
@@ -126,5 +137,141 @@ class AppStateRepositoryTest {
                 val state = awaitItem()
                 assertEquals(Settings(recoveryDays = 5, windowDays = 7), state.settings)
             }
+        }
+
+    @Test
+    fun `every mutation reschedules notifications with the latest state`() =
+        runTest {
+            val dataStore = FakeDataStore<AppState?>(null)
+            val clock = FakeClock(now)
+            val rescheduler = RecordingRescheduler()
+            val repository = AppStateRepository(dataStore, clock, rescheduler)
+
+            repository.appState.test { awaitItem() }
+            assertTrue(rescheduler.calls.isNotEmpty())
+
+            rescheduler.calls.clear()
+            repository.complete(SectionType.STRENGTH)
+            assertEquals(1, rescheduler.calls.size)
+
+            rescheduler.calls.clear()
+            assertTrue(repository.undo())
+            assertEquals(1, rescheduler.calls.size)
+
+            rescheduler.calls.clear()
+            repository.updateSettings { it.copy(recoveryDays = 2) }
+            assertEquals(1, rescheduler.calls.size)
+        }
+
+    @Test
+    fun `processWindowOpenCheck sends once per day then nothing until marked`() =
+        runTest {
+            val dataStore = FakeDataStore<AppState?>(null)
+            val clock = FakeClock(now)
+            val repository = AppStateRepository(dataStore, clock)
+
+            repository.appState.test { awaitItem() }
+            repository.updateSettings { it.copy(notifyWindowOpen = true) }
+
+            val today = LocalDate.of(2026, 1, 1)
+            val firstCheck = repository.processWindowOpenCheck(today)
+            assertEquals(SectionType.entries, firstCheck)
+
+            val secondCheck = repository.processWindowOpenCheck(today)
+            assertTrue(secondCheck.isEmpty())
+        }
+
+    @Test
+    fun `processWindowOpenCheck does nothing while the toggle is off`() =
+        runTest {
+            val dataStore = FakeDataStore<AppState?>(null)
+            val clock = FakeClock(now)
+            val repository = AppStateRepository(dataStore, clock)
+
+            repository.appState.test { awaitItem() }
+
+            assertTrue(repository.processWindowOpenCheck(LocalDate.of(2026, 1, 1)).isEmpty())
+        }
+
+    @Test
+    fun `processClosingSoonCheck combines sections due within the combine window`() =
+        runTest {
+            val dataStore = FakeDataStore<AppState?>(null)
+            val clock = FakeClock(now)
+            val repository = AppStateRepository(dataStore, clock)
+
+            repository.appState.test { awaitItem() }
+            repository.updateSettings { it.copy(notifyWindowClosingSoon = true) }
+
+            // All three sections share the same phase timing, so their 6-hours-left marks line up exactly.
+            clock.advanceBy(Duration.ofDays(3).minusHours(6))
+
+            val result = repository.processClosingSoonCheck(LocalDate.of(2026, 1, 3))
+            assertEquals(SectionType.entries, result)
+        }
+
+    @Test
+    fun `a closing-soon notification is not re-sent for a section already handled`() =
+        runTest {
+            val dataStore = FakeDataStore<AppState?>(null)
+            val clock = FakeClock(now)
+            val repository = AppStateRepository(dataStore, clock)
+
+            repository.appState.test { awaitItem() }
+            repository.updateSettings { it.copy(notifyWindowClosingSoon = true) }
+            clock.advanceBy(Duration.ofDays(3).minusHours(6))
+
+            val today = LocalDate.of(2026, 1, 3)
+            repository.processClosingSoonCheck(today)
+
+            assertTrue(repository.processClosingSoonCheck(today).isEmpty())
+        }
+
+    @Test
+    fun `completing a section cancels its own need for a closing-soon notification`() =
+        runTest {
+            val dataStore = FakeDataStore<AppState?>(null)
+            val clock = FakeClock(now)
+            val repository = AppStateRepository(dataStore, clock)
+
+            repository.appState.test { awaitItem() }
+            repository.updateSettings { it.copy(notifyWindowClosingSoon = true) }
+            clock.advanceBy(Duration.ofDays(3).minusHours(6))
+
+            repository.complete(SectionType.STRENGTH)
+
+            val result = repository.processClosingSoonCheck(LocalDate.of(2026, 1, 3))
+            assertEquals(listOf(SectionType.CARDIO, SectionType.FOCUS), result)
+        }
+
+    @Test
+    fun `processClosingSoonCheck does not exceed the daily cap but still marks sections handled`() =
+        runTest {
+            val dataStore = FakeDataStore<AppState?>(null)
+            val clock = FakeClock(now)
+            val repository = AppStateRepository(dataStore, clock)
+
+            repository.appState.test { awaitItem() }
+            repository.updateSettings { it.copy(notifyWindowClosingSoon = true) }
+
+            val today = LocalDate.of(2026, 1, 3)
+            // Pretend 3 closing-soon notifications already went out today.
+            dataStore.updateData { stored ->
+                val state = requireNotNull(stored)
+                state.copy(
+                    notificationBookkeeping =
+                        state.notificationBookkeeping.copy(
+                            closingSoonNotificationDate = today,
+                            closingSoonNotificationCount = 3,
+                        ),
+                )
+            }
+
+            clock.advanceBy(Duration.ofDays(3).minusHours(6))
+            val result = repository.processClosingSoonCheck(today)
+
+            assertTrue(result.isEmpty())
+            val persisted = requireNotNull(dataStore.current)
+            assertTrue(persisted.sections.getValue(SectionType.STRENGTH).closingSoonNotified)
         }
 }

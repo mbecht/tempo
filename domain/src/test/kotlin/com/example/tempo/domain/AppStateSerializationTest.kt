@@ -24,6 +24,7 @@ class AppStateSerializationTest {
                                 phaseStart = now,
                                 phaseDuration = Duration.ofDays(3),
                                 windowOpenedNotified = true,
+                                closingSoonNotified = true,
                             ),
                         SectionType.CARDIO to
                             SectionState(

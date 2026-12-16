@@ -60,6 +60,7 @@ object ProgressionEngine {
             phaseStart = now,
             phaseDuration = Duration.ofDays(settings.recoveryDays.toLong()),
             windowOpenedNotified = false,
+            closingSoonNotified = false,
         )
     }
 
@@ -87,6 +88,7 @@ object ProgressionEngine {
                             phaseStart = phaseEnd,
                             phaseDuration = Duration.ofDays(settings.windowDays.toLong()),
                             windowOpenedNotified = false,
+                            closingSoonNotified = false,
                         )
                     Phase.WINDOW ->
                         applyMiss(current).copy(
@@ -94,6 +96,7 @@ object ProgressionEngine {
                             phaseStart = phaseEnd,
                             phaseDuration = Duration.ofDays(settings.windowDays.toLong()),
                             windowOpenedNotified = false,
+                            closingSoonNotified = false,
                         )
                 }
         }

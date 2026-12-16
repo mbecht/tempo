@@ -33,4 +33,9 @@
     <!-- App Updates dialog (section 4.4) -->
     <string name="app_updates_title">App Updates</string>
     <string name="app_updates_version_label">Version %1$s</string>
+
+    <!-- Notifications (section 3.8) -->
+    <string name="notification_window_open_title">Workout window open</string>
+    <string name="notification_closing_soon_title">Window closing soon</string>
+    <string name="settings_notification_permission_denied">Notifications are blocked. Allow them for Tempo in system settings to turn this on.</string>
 </resources>

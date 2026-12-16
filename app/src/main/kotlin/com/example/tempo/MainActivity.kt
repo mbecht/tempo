@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tempo.data.AppStateRepository
 import com.example.tempo.data.tempoDataStore
 import com.example.tempo.domain.SystemClock
+import com.example.tempo.notifications.NotificationScheduler
 import com.example.tempo.ui.faq.FaqDialog
 import com.example.tempo.ui.home.HomeRoute
 import com.example.tempo.ui.home.HomeViewModel
@@ -25,7 +26,9 @@ import com.example.tempo.ui.theme.TempoTheme
 import com.example.tempo.ui.updates.AppUpdatesDialog
 
 class MainActivity : ComponentActivity() {
-    private val repository by lazy { AppStateRepository(applicationContext.tempoDataStore, SystemClock()) }
+    private val repository by lazy {
+        AppStateRepository(applicationContext.tempoDataStore, SystemClock(), NotificationScheduler(applicationContext))
+    }
 
     private val homeViewModel: HomeViewModel by viewModels {
         HomeViewModelFactory(repository = repository, clock = SystemClock())

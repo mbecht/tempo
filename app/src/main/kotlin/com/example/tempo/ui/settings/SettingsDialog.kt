@@ -1,5 +1,10 @@
 package com.example.tempo.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,11 +20,16 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tempo.R
 import com.example.tempo.domain.Settings
@@ -33,13 +43,54 @@ fun SettingsDialog(
     onDismiss: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var permissionDeniedMessage by remember { mutableStateOf<String?>(null) }
+    var pendingSetter by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
+
+    val permissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val setter = pendingSetter
+            pendingSetter = null
+            if (granted) {
+                permissionDeniedMessage = null
+                setter?.invoke(true)
+            } else {
+                permissionDeniedMessage = context.getString(R.string.settings_notification_permission_denied)
+            }
+        }
+
+    fun requestToggle(
+        enabled: Boolean,
+        setter: (Boolean) -> Unit,
+    ) {
+        val needsRuntimePermission = enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        if (!needsRuntimePermission) {
+            permissionDeniedMessage = null
+            setter(enabled)
+            return
+        }
+        val granted =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            permissionDeniedMessage = null
+            setter(true)
+        } else {
+            pendingSetter = setter
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     SettingsDialogContent(
         settings = settings,
         onRecoveryDaysChange = viewModel::setRecoveryDays,
         onWindowDaysChange = viewModel::setWindowDays,
-        onNotifyWindowOpenChange = viewModel::setNotifyWindowOpen,
-        onNotifyWindowClosingSoonChange = viewModel::setNotifyWindowClosingSoon,
+        onNotifyWindowOpenChange = { enabled -> requestToggle(enabled, viewModel::setNotifyWindowOpen) },
+        onNotifyWindowClosingSoonChange = { enabled ->
+            requestToggle(enabled, viewModel::setNotifyWindowClosingSoon)
+        },
         onThemeChange = viewModel::setTheme,
+        permissionDeniedMessage = permissionDeniedMessage,
         onDismiss = onDismiss,
     )
 }
@@ -53,6 +104,7 @@ fun SettingsDialogContent(
     onNotifyWindowClosingSoonChange: (Boolean) -> Unit,
     onThemeChange: (ThemeOption) -> Unit,
     onDismiss: () -> Unit,
+    permissionDeniedMessage: String? = null,
 ) {
     AppDialog(title = stringResource(R.string.settings_title), onDismiss = onDismiss) {
         DaysSlider(
@@ -83,6 +135,14 @@ fun SettingsDialogContent(
             checked = settings.notifyWindowClosingSoon,
             onCheckedChange = onNotifyWindowClosingSoonChange,
         )
+        if (permissionDeniedMessage != null) {
+            Text(
+                text = permissionDeniedMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
         Text(
             text = stringResource(R.string.settings_theme_label),
             style = MaterialTheme.typography.bodyLarge,
