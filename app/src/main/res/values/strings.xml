@@ -1,3 +1,36 @@
 <resources>
     <string name="app_name">Tempo</string>
+
+    <!-- Settings dialog (section 4.2) -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_recovery_label">Recovery period</string>
+    <string name="settings_window_label">Workout window</string>
+    <string name="settings_cycle_note">Changes apply from your next cycle.</string>
+    <string name="settings_notify_open_title">Workout window open</string>
+    <string name="settings_notify_open_description">Get notified once a day when a workout window opens.</string>
+    <string name="settings_notify_closing_title">Window closing soon</string>
+    <string name="settings_notify_closing_description">Get notified when 6 hours are left in a workout window.</string>
+    <string name="settings_theme_label">Theme</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_system">System</string>
+    <plurals name="days_value">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+
+    <!-- FAQ dialog (section 4.3) -->
+    <string name="faq_title">FAQ</string>
+    <string name="faq_strength_title">Strength</string>
+    <string name="faq_strength_body">Building muscle and power. Examples: free weights, bench presses, kettlebell swings, leg extensions, pull-ups.</string>
+    <string name="faq_cardio_title">Cardio</string>
+    <string name="faq_cardio_body">Getting your heart rate up. Examples: running, cycling, kayaking, swimming.</string>
+    <string name="faq_focus_title">Focus</string>
+    <string name="faq_focus_body">Training your mind. Examples: meditation, reading, arts &amp; crafts.</string>
+    <string name="faq_how_to_title">How to use Tempo</string>
+    <string name="faq_how_to_body">Tap Complete after you finish a workout. That section then rests so you can recover. When the rest ends, a workout window opens and its bar slowly empties. Complete a workout before the bar runs out to fill a third of the dial. Fill the dial to reach the next level (up to Level 4). If the bar runs out, you lose your tempo: the dial drops by a third and your streak resets. If the dial is already empty, you drop a level. You can change rest and window lengths in Settings.</string>
+
+    <!-- App Updates dialog (section 4.4) -->
+    <string name="app_updates_title">App Updates</string>
+    <string name="app_updates_version_label">Version %1$s</string>
 </resources>
