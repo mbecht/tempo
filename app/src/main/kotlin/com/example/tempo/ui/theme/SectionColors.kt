@@ -2,7 +2,7 @@ package com.example.tempo.ui.theme
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import com.example.tempo.domain.SectionType
+import com.example.tempo.domain.SectionColorKey
 
 /**
  * A section color's four tokens (plan section "Section palette"): [accent]
@@ -23,9 +23,7 @@ class SectionColors(
 ) {
     fun setFor(key: SectionColorKey): SectionColorSet = sets.getValue(key)
 
-    fun setFor(section: SectionType): SectionColorSet = setFor(section.toColorKey())
-
-    fun accentFor(section: SectionType): Color = setFor(section).accent
+    fun accentFor(key: SectionColorKey): Color = setFor(key).accent
 }
 
 val DarkSectionColors =
@@ -49,6 +47,41 @@ val DarkSectionColors =
                 SectionColorSet(
                     accent = FocusVioletDark,
                     boxBackground = FocusBoxBackgroundDark,
+                    onBox = OnBoxDark,
+                    barTrack = BarTrackDark,
+                ),
+            SectionColorKey.AMBER to
+                SectionColorSet(
+                    accent = AmberDark,
+                    boxBackground = AmberBoxBackgroundDark,
+                    onBox = OnBoxDark,
+                    barTrack = BarTrackDark,
+                ),
+            SectionColorKey.SKY to
+                SectionColorSet(
+                    accent = SkyDark,
+                    boxBackground = SkyBoxBackgroundDark,
+                    onBox = OnBoxDark,
+                    barTrack = BarTrackDark,
+                ),
+            SectionColorKey.ORCHID to
+                SectionColorSet(
+                    accent = OrchidDark,
+                    boxBackground = OrchidBoxBackgroundDark,
+                    onBox = OnBoxDark,
+                    barTrack = BarTrackDark,
+                ),
+            SectionColorKey.LIME to
+                SectionColorSet(
+                    accent = LimeDark,
+                    boxBackground = LimeBoxBackgroundDark,
+                    onBox = OnBoxDark,
+                    barTrack = BarTrackDark,
+                ),
+            SectionColorKey.SLATE to
+                SectionColorSet(
+                    accent = SlateDark,
+                    boxBackground = SlateBoxBackgroundDark,
                     onBox = OnBoxDark,
                     barTrack = BarTrackDark,
                 ),
@@ -76,6 +109,41 @@ val LightSectionColors =
                 SectionColorSet(
                     accent = FocusVioletLight,
                     boxBackground = FocusBoxBackgroundLight,
+                    onBox = OnBoxLight,
+                    barTrack = BarTrackLight,
+                ),
+            SectionColorKey.AMBER to
+                SectionColorSet(
+                    accent = AmberLight,
+                    boxBackground = AmberBoxBackgroundLight,
+                    onBox = OnBoxLight,
+                    barTrack = BarTrackLight,
+                ),
+            SectionColorKey.SKY to
+                SectionColorSet(
+                    accent = SkyLight,
+                    boxBackground = SkyBoxBackgroundLight,
+                    onBox = OnBoxLight,
+                    barTrack = BarTrackLight,
+                ),
+            SectionColorKey.ORCHID to
+                SectionColorSet(
+                    accent = OrchidLight,
+                    boxBackground = OrchidBoxBackgroundLight,
+                    onBox = OnBoxLight,
+                    barTrack = BarTrackLight,
+                ),
+            SectionColorKey.LIME to
+                SectionColorSet(
+                    accent = LimeLight,
+                    boxBackground = LimeBoxBackgroundLight,
+                    onBox = OnBoxLight,
+                    barTrack = BarTrackLight,
+                ),
+            SectionColorKey.SLATE to
+                SectionColorSet(
+                    accent = SlateLight,
+                    boxBackground = SlateBoxBackgroundLight,
                     onBox = OnBoxLight,
                     barTrack = BarTrackLight,
                 ),

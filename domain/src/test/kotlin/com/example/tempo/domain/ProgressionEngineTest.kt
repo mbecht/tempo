@@ -234,12 +234,92 @@ class ProgressionEngineTest {
 
         val advanced = ProgressionEngine.advance(appState, missedWindowEnd)
 
-        SectionType.entries.forEach { section ->
-            val sectionState = advanced.sections.getValue(section)
+        advanced.sections.forEach { section ->
+            val sectionState = section.state
             assertEquals(Phase.WINDOW, sectionState.phase)
             assertEquals(missedWindowEnd, sectionState.phaseStart)
             assertEquals(1, sectionState.level)
             assertEquals(0, sectionState.dialSegments)
         }
+    }
+
+    // --- Phase 7.2: custom sections read their own durations, not Settings ---
+
+    private fun customSection(
+        state: SectionState,
+        windowDuration: Duration = Duration.ofHours(1),
+        restDuration: Duration = Duration.ofHours(1),
+    ) = Section.custom(
+        name = "Yoga Flow",
+        colorKey = SectionColorKey.AMBER,
+        windowDuration = windowDuration,
+        restDuration = restDuration,
+        state = state,
+    )
+
+    @Test
+    fun `durationsFor reads a custom section's own hour-based window and rest, not Settings`() {
+        val section =
+            customSection(windowState(), windowDuration = Duration.ofHours(1), restDuration = Duration.ofHours(2))
+
+        val durations = ProgressionEngine.durationsFor(section, defaultSettings)
+
+        assertEquals(Duration.ofHours(1), durations.window)
+        assertEquals(Duration.ofHours(2), durations.rest)
+    }
+
+    @Test
+    fun `completing a custom section rests for its own hour-based rest duration`() {
+        val section = customSection(windowState(), restDuration = Duration.ofHours(2))
+
+        val completed = ProgressionEngine.complete(section, now, defaultSettings)
+
+        assertEquals(Phase.REST, completed.state.phase)
+        assertEquals(Duration.ofHours(2), completed.state.phaseDuration)
+    }
+
+    @Test
+    fun `a custom section catches up over a 30-day absence with 1-hour windows`() {
+        val section =
+            customSection(windowState(level = 3, dialSegments = 2, streak = 5), windowDuration = Duration.ofHours(1))
+        val thirtyDaysLater = now.plus(Duration.ofDays(30))
+
+        val advanced = ProgressionEngine.advance(section, thirtyDaysLater, defaultSettings)
+
+        assertEquals(1, advanced.state.level)
+        assertEquals(0, advanced.state.dialSegments)
+        assertEquals(0, advanced.state.streak)
+        assertEquals(Phase.WINDOW, advanced.state.phase)
+        assertEquals(thirtyDaysLater, advanced.state.phaseStart)
+        assertEquals(Duration.ofHours(1), advanced.state.phaseDuration)
+    }
+
+    @Test
+    fun `editing a custom section's durations mid-phase does not affect the current phase`() {
+        val section =
+            customSection(windowState(phaseDuration = Duration.ofHours(1)), windowDuration = Duration.ofHours(1))
+        val edited = section.copy(windowDuration = Duration.ofHours(10))
+
+        val stillMidWindow = ProgressionEngine.advance(edited, now.plus(Duration.ofMinutes(30)), defaultSettings)
+
+        assertEquals(Phase.WINDOW, stillMidWindow.state.phase)
+        assertEquals(now, stillMidWindow.state.phaseStart)
+        assertEquals(Duration.ofHours(1), stillMidWindow.state.phaseDuration)
+
+        val windowEnd = now.plus(Duration.ofHours(1))
+        val nextWindow = ProgressionEngine.advance(edited, windowEnd, defaultSettings)
+        assertEquals(Duration.ofHours(10), nextWindow.state.phaseDuration)
+    }
+
+    @Test
+    fun `deleting a custom section removes its state from the app state`() {
+        val appState = AppState.initial(now, defaultSettings).withCustomSection(customSection(windowState()))
+        assertEquals(4, appState.sections.size)
+        assertEquals("Yoga Flow", appState.customSection()?.name)
+
+        val withoutCustom = appState.withoutCustomSection()
+
+        assertEquals(3, withoutCustom.sections.size)
+        assertEquals(null, withoutCustom.customSection())
     }
 }

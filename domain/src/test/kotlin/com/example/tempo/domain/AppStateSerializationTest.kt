@@ -14,8 +14,12 @@ class AppStateSerializationTest {
         val appState =
             AppState(
                 sections =
-                    mapOf(
-                        SectionType.STRENGTH to
+                    listOf(
+                        Section.builtIn(
+                            Section.STRENGTH_ID,
+                            "Strength",
+                            SectionColorKey.STRENGTH,
+                            SectionIconKey.HEART,
                             SectionState(
                                 level = 3,
                                 dialSegments = 2,
@@ -26,7 +30,12 @@ class AppStateSerializationTest {
                                 windowOpenedNotified = true,
                                 closingSoonNotified = true,
                             ),
-                        SectionType.CARDIO to
+                        ),
+                        Section.builtIn(
+                            Section.CARDIO_ID,
+                            "Cardio",
+                            SectionColorKey.CARDIO,
+                            SectionIconKey.BOLT,
                             SectionState(
                                 level = 1,
                                 dialSegments = 0,
@@ -35,7 +44,22 @@ class AppStateSerializationTest {
                                 phaseStart = now.minus(Duration.ofHours(4)),
                                 phaseDuration = Duration.ofDays(1),
                             ),
-                        SectionType.FOCUS to SectionState.initial(now, Duration.ofDays(3)),
+                        ),
+                        Section.builtIn(
+                            Section.FOCUS_ID,
+                            "Focus",
+                            SectionColorKey.FOCUS,
+                            SectionIconKey.EYE,
+                            SectionState.initial(now, Duration.ofDays(3)),
+                        ),
+                        Section.custom(
+                            name = "Yoga Flow",
+                            colorKey = SectionColorKey.AMBER,
+                            windowDuration = Duration.ofHours(4),
+                            restDuration = Duration.ofHours(2),
+                            closingReminderEnabled = true,
+                            state = SectionState.initial(now, Duration.ofHours(4)),
+                        ),
                     ),
                 settings =
                     Settings(
@@ -69,5 +93,64 @@ class AppStateSerializationTest {
 
         assertEquals(appState, decoded)
         assertEquals(null, decoded.notificationBookkeeping.lastWindowOpenNotificationDate)
+    }
+
+    @Test
+    fun `a schema version 1 app state migrates to the current section-list shape`() {
+        val now = Instant.parse("2026-01-01T00:00:00Z")
+        val legacy =
+            LegacyAppStateV1(
+                sections =
+                    mapOf(
+                        LegacySectionType.STRENGTH to
+                            SectionState(
+                                level = 3,
+                                dialSegments = 2,
+                                streak = 7,
+                                phase = Phase.WINDOW,
+                                phaseStart = now,
+                                phaseDuration = Duration.ofDays(3),
+                            ),
+                        LegacySectionType.CARDIO to SectionState.initial(now, Duration.ofDays(3)),
+                        LegacySectionType.FOCUS to SectionState.initial(now, Duration.ofDays(3)),
+                    ),
+                settings = Settings(recoveryDays = 2, windowDays = 5),
+            )
+
+        val migrated = AppStateMigration.fromLegacyV1(legacy)
+
+        assertEquals(3, migrated.sections.size)
+        assertEquals(null, migrated.customSection())
+        assertEquals(3, migrated.section(Section.STRENGTH_ID).state.level)
+        assertEquals(2, migrated.section(Section.STRENGTH_ID).state.dialSegments)
+        assertEquals(Settings(recoveryDays = 2, windowDays = 5), migrated.settings)
+        assertEquals(AppState.CURRENT_SCHEMA_VERSION, migrated.schemaVersion)
+    }
+
+    @Test
+    fun `decodeLegacyV1 parses a raw json object missing the newer fields`() {
+        val now = Instant.parse("2026-01-01T00:00:00Z")
+        val json = Json { ignoreUnknownKeys = true }
+        val raw =
+            """
+            {
+              "sections": {
+                "STRENGTH": {"level":2,"dialSegments":1,"streak":3,"phase":"WINDOW","phaseStart":"$now","phaseDuration":259200},
+                "CARDIO": {"level":1,"dialSegments":0,"streak":0,"phase":"WINDOW","phaseStart":"$now","phaseDuration":259200},
+                "FOCUS": {"level":1,"dialSegments":0,"streak":0,"phase":"WINDOW","phaseStart":"$now","phaseDuration":259200}
+              }
+            }
+            """.trimIndent()
+
+        val migrated =
+            AppStateMigration.decodeLegacyV1(
+                json,
+                json.parseToJsonElement(raw).let {
+                    it as kotlinx.serialization.json.JsonObject
+                },
+            )
+
+        assertEquals(2, migrated.section(Section.STRENGTH_ID).state.level)
+        assertEquals(3, migrated.sections.size)
     }
 }

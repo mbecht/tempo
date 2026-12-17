@@ -4,12 +4,15 @@ import app.cash.turbine.test
 import com.example.tempo.domain.AppState
 import com.example.tempo.domain.FakeClock
 import com.example.tempo.domain.Phase
-import com.example.tempo.domain.SectionType
+import com.example.tempo.domain.Section
+import com.example.tempo.domain.SectionColorKey
+import com.example.tempo.domain.SectionState
 import com.example.tempo.domain.Settings
 import com.example.tempo.notifications.NotificationRescheduler
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
@@ -24,6 +27,8 @@ private class RecordingRescheduler : NotificationRescheduler {
     }
 }
 
+private val BUILT_IN_IDS = setOf(Section.STRENGTH_ID, Section.CARDIO_ID, Section.FOCUS_ID)
+
 class AppStateRepositoryTest {
     private val now = Instant.parse("2026-01-01T00:00:00Z")
 
@@ -34,8 +39,8 @@ class AppStateRepositoryTest {
 
             repository.appState.test {
                 val state = awaitItem()
-                SectionType.entries.forEach { section ->
-                    val sectionState = state.sections.getValue(section)
+                BUILT_IN_IDS.forEach { id ->
+                    val sectionState = state.section(id).state
                     assertEquals(1, sectionState.level)
                     assertEquals(0, sectionState.dialSegments)
                     assertEquals(0, sectionState.streak)
@@ -47,7 +52,7 @@ class AppStateRepositoryTest {
     @Test
     fun `reading persists the advanced state so a later read sees the catch-up`() =
         runTest {
-            val dataStore = FakeDataStore<com.example.tempo.domain.AppState?>(null)
+            val dataStore = FakeDataStore<AppState?>(null)
             val clock = FakeClock(now)
             val repository = AppStateRepository(dataStore, clock)
 
@@ -61,7 +66,7 @@ class AppStateRepositoryTest {
             // The catch-up must have been written back, not just computed in memory.
             val persisted = dataStore.current
             requireNotNull(persisted)
-            val strength = persisted.sections.getValue(SectionType.STRENGTH)
+            val strength = persisted.section(Section.STRENGTH_ID).state
             assertEquals(Phase.WINDOW, strength.phase)
             assertEquals(now.plus(Duration.ofDays(9)), strength.phaseStart)
             assertEquals(0, strength.streak)
@@ -70,23 +75,23 @@ class AppStateRepositoryTest {
     @Test
     fun `undo restores the exact previous section state when called in time`() =
         runTest {
-            val dataStore = FakeDataStore<com.example.tempo.domain.AppState?>(null)
+            val dataStore = FakeDataStore<AppState?>(null)
             val clock = FakeClock(now)
             val repository = AppStateRepository(dataStore, clock)
 
-            lateinit var beforeCompletion: com.example.tempo.domain.SectionState
+            lateinit var beforeCompletion: SectionState
             repository.appState.test {
-                beforeCompletion = awaitItem().sections.getValue(SectionType.CARDIO)
+                beforeCompletion = awaitItem().section(Section.CARDIO_ID).state
             }
 
-            repository.complete(SectionType.CARDIO)
+            repository.complete(Section.CARDIO_ID)
             clock.advanceBy(Duration.ofSeconds(2))
 
             val undone = repository.undo()
             assertTrue(undone)
 
             repository.appState.test {
-                val restored = awaitItem().sections.getValue(SectionType.CARDIO)
+                val restored = awaitItem().section(Section.CARDIO_ID).state
                 assertEquals(beforeCompletion, restored)
             }
         }
@@ -94,12 +99,12 @@ class AppStateRepositoryTest {
     @Test
     fun `undo fails once the undo window has elapsed`() =
         runTest {
-            val dataStore = FakeDataStore<com.example.tempo.domain.AppState?>(null)
+            val dataStore = FakeDataStore<AppState?>(null)
             val clock = FakeClock(now)
             val repository = AppStateRepository(dataStore, clock)
 
             repository.appState.test { awaitItem() }
-            repository.complete(SectionType.FOCUS)
+            repository.complete(Section.FOCUS_ID)
 
             clock.advanceBy(AppStateRepository.UNDO_WINDOW.plusSeconds(1))
 
@@ -109,13 +114,13 @@ class AppStateRepositoryTest {
     @Test
     fun `only the most recent completion can be undone`() =
         runTest {
-            val dataStore = FakeDataStore<com.example.tempo.domain.AppState?>(null)
+            val dataStore = FakeDataStore<AppState?>(null)
             val clock = FakeClock(now)
             val repository = AppStateRepository(dataStore, clock)
 
             repository.appState.test { awaitItem() }
 
-            repository.complete(SectionType.STRENGTH)
+            repository.complete(Section.STRENGTH_ID)
             val undoneOnce = repository.undo()
             assertTrue(undoneOnce)
 
@@ -126,7 +131,7 @@ class AppStateRepositoryTest {
     @Test
     fun `updateSettings persists and is reflected on the next read`() =
         runTest {
-            val dataStore = FakeDataStore<com.example.tempo.domain.AppState?>(null)
+            val dataStore = FakeDataStore<AppState?>(null)
             val clock = FakeClock(now)
             val repository = AppStateRepository(dataStore, clock)
 
@@ -151,7 +156,7 @@ class AppStateRepositoryTest {
             assertTrue(rescheduler.calls.isNotEmpty())
 
             rescheduler.calls.clear()
-            repository.complete(SectionType.STRENGTH)
+            repository.complete(Section.STRENGTH_ID)
             assertEquals(1, rescheduler.calls.size)
 
             rescheduler.calls.clear()
@@ -175,7 +180,7 @@ class AppStateRepositoryTest {
 
             val today = LocalDate.of(2026, 1, 1)
             val firstCheck = repository.processWindowOpenCheck(today)
-            assertEquals(SectionType.entries, firstCheck)
+            assertEquals(BUILT_IN_IDS, firstCheck.map { it.id }.toSet())
 
             val secondCheck = repository.processWindowOpenCheck(today)
             assertTrue(secondCheck.isEmpty())
@@ -194,6 +199,27 @@ class AppStateRepositoryTest {
         }
 
     @Test
+    fun `processWindowOpenCheck includes the custom section`() =
+        runTest {
+            val dataStore = FakeDataStore<AppState?>(null)
+            val clock = FakeClock(now)
+            val repository = AppStateRepository(dataStore, clock)
+
+            repository.appState.test { awaitItem() }
+            repository.updateSettings { it.copy(notifyWindowOpen = true) }
+            repository.addCustomSection(
+                "Yoga Flow",
+                SectionColorKey.AMBER,
+                Duration.ofHours(4),
+                Duration.ofHours(2),
+                closingReminderEnabled = false,
+            )
+
+            val result = repository.processWindowOpenCheck(LocalDate.of(2026, 1, 1))
+            assertTrue(result.any { it.id == Section.CUSTOM_ID })
+        }
+
+    @Test
     fun `processClosingSoonCheck combines sections due within the combine window`() =
         runTest {
             val dataStore = FakeDataStore<AppState?>(null)
@@ -207,7 +233,7 @@ class AppStateRepositoryTest {
             clock.advanceBy(Duration.ofDays(3).minusHours(6))
 
             val result = repository.processClosingSoonCheck(LocalDate.of(2026, 1, 3))
-            assertEquals(SectionType.entries, result)
+            assertEquals(BUILT_IN_IDS, result.map { it.id }.toSet())
         }
 
     @Test
@@ -238,10 +264,32 @@ class AppStateRepositoryTest {
             repository.updateSettings { it.copy(notifyWindowClosingSoon = true) }
             clock.advanceBy(Duration.ofDays(3).minusHours(6))
 
-            repository.complete(SectionType.STRENGTH)
+            repository.complete(Section.STRENGTH_ID)
 
             val result = repository.processClosingSoonCheck(LocalDate.of(2026, 1, 3))
-            assertEquals(listOf(SectionType.CARDIO, SectionType.FOCUS), result)
+            assertEquals(setOf(Section.CARDIO_ID, Section.FOCUS_ID), result.map { it.id }.toSet())
+        }
+
+    @Test
+    fun `the custom section never receives the built-in 6-hour warning`() =
+        runTest {
+            val dataStore = FakeDataStore<AppState?>(null)
+            val clock = FakeClock(now)
+            val repository = AppStateRepository(dataStore, clock)
+
+            repository.appState.test { awaitItem() }
+            repository.updateSettings { it.copy(notifyWindowClosingSoon = true) }
+            repository.addCustomSection(
+                "Yoga Flow",
+                SectionColorKey.AMBER,
+                Duration.ofHours(6),
+                Duration.ofHours(2),
+                closingReminderEnabled = true,
+            )
+            clock.advanceBy(Duration.ofHours(6).minusMinutes(1))
+
+            val result = repository.processClosingSoonCheck(LocalDate.of(2026, 1, 1))
+            assertTrue(result.none { it.id == Section.CUSTOM_ID })
         }
 
     @Test
@@ -255,14 +303,14 @@ class AppStateRepositoryTest {
             repository.updateSettings { it.copy(notifyWindowClosingSoon = true) }
 
             val today = LocalDate.of(2026, 1, 3)
-            // Pretend 3 closing-soon notifications already went out today.
+            // Pretend the shared daily cap (4) has already been reached today.
             dataStore.updateData { stored ->
                 val state = requireNotNull(stored)
                 state.copy(
                     notificationBookkeeping =
                         state.notificationBookkeeping.copy(
                             closingSoonNotificationDate = today,
-                            closingSoonNotificationCount = 3,
+                            closingSoonNotificationCount = 4,
                         ),
                 )
             }
@@ -272,6 +320,51 @@ class AppStateRepositoryTest {
 
             assertTrue(result.isEmpty())
             val persisted = requireNotNull(dataStore.current)
-            assertTrue(persisted.sections.getValue(SectionType.STRENGTH).closingSoonNotified)
+            assertTrue(persisted.section(Section.STRENGTH_ID).state.closingSoonNotified)
+        }
+
+    @Test
+    fun `addCustomSection puts it above Strength, updateCustomSection edits it, deleteCustomSection removes it`() =
+        runTest {
+            val dataStore = FakeDataStore<AppState?>(null)
+            val clock = FakeClock(now)
+            val repository = AppStateRepository(dataStore, clock)
+
+            repository.appState.test { awaitItem() }
+            repository.addCustomSection(
+                "Yoga Flow",
+                SectionColorKey.AMBER,
+                Duration.ofHours(4),
+                Duration.ofHours(2),
+                closingReminderEnabled = false,
+            )
+
+            repository.appState.test {
+                val state = awaitItem()
+                assertEquals(Section.CUSTOM_ID, state.sections.first().id)
+                assertEquals("Yoga Flow", state.customSection()?.name)
+            }
+
+            repository.updateCustomSection(
+                "Yoga Flow 2",
+                SectionColorKey.SKY,
+                Duration.ofHours(8),
+                Duration.ofHours(3),
+                closingReminderEnabled = true,
+            )
+            repository.appState.test {
+                val custom = requireNotNull(awaitItem().customSection())
+                assertEquals("Yoga Flow 2", custom.name)
+                assertEquals(SectionColorKey.SKY, custom.colorKey)
+                assertTrue(custom.closingReminderEnabled)
+                // Mid-phase: the current window's own duration doesn't change, only the stored setting.
+                assertEquals(Duration.ofHours(4), custom.state.phaseDuration)
+                assertEquals(Duration.ofHours(8), custom.windowDuration)
+            }
+
+            repository.deleteCustomSection()
+            repository.appState.test {
+                assertNull(awaitItem().customSection())
+            }
         }
 }

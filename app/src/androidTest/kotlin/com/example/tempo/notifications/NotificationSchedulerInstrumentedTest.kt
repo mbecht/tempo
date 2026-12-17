@@ -11,8 +11,10 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import com.example.tempo.domain.AppState
 import com.example.tempo.domain.FakeClock
 import com.example.tempo.domain.Phase
+import com.example.tempo.domain.Section
+import com.example.tempo.domain.SectionColorKey
+import com.example.tempo.domain.SectionIconKey
 import com.example.tempo.domain.SectionState
-import com.example.tempo.domain.SectionType
 import com.example.tempo.domain.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -26,7 +28,8 @@ import java.time.Instant
  * Exercises [NotificationScheduler] against a real (test-mode) [WorkManager], proving section 5's enqueue and
  * cancel behavior: a daily open check always gets scheduled, a section's closing-soon work is only scheduled
  * while its mark is still in the future, and it's cancelled once the section is no longer eligible (completed,
- * or no longer in a window) — matching rule 3.8.B and the Phase 6 "Done when".
+ * or no longer in a window) — matching rule 3.8.B and the Phase 6 "Done when", extended by Phase 7.2's custom
+ * section reminder.
  */
 @RunWith(AndroidJUnit4::class)
 class NotificationSchedulerInstrumentedTest {
@@ -52,14 +55,32 @@ class NotificationSchedulerInstrumentedTest {
         workManager = WorkManager.getInstance(context)
     }
 
-    private fun appStateWithStrength(strength: SectionState): AppState =
+    private fun builtIn(
+        id: String,
+        name: String,
+        colorKey: SectionColorKey,
+        iconKey: SectionIconKey,
+        state: SectionState,
+    ) = Section.builtIn(id, name, colorKey, iconKey, state)
+
+    private fun appStateWithStrength(
+        strength: SectionState,
+        custom: Section? = null,
+    ): AppState =
         AppState(
             sections =
-                mapOf(
-                    SectionType.STRENGTH to strength,
-                    SectionType.CARDIO to restDefault,
-                    SectionType.FOCUS to restDefault,
-                ),
+                listOfNotNull(custom) +
+                    listOf(
+                        builtIn(
+                            Section.STRENGTH_ID,
+                            "Strength",
+                            SectionColorKey.STRENGTH,
+                            SectionIconKey.HEART,
+                            strength,
+                        ),
+                        builtIn(Section.CARDIO_ID, "Cardio", SectionColorKey.CARDIO, SectionIconKey.BOLT, restDefault),
+                        builtIn(Section.FOCUS_ID, "Focus", SectionColorKey.FOCUS, SectionIconKey.EYE, restDefault),
+                    ),
             settings = Settings(notifyWindowClosingSoon = true),
         )
 
@@ -90,7 +111,7 @@ class NotificationSchedulerInstrumentedTest {
         scheduler.reschedule(appStateWithStrength(strength))
 
         val infos =
-            workManager.getWorkInfosForUniqueWork(NotificationScheduler.closingSoonWorkName(SectionType.STRENGTH)).get()
+            workManager.getWorkInfosForUniqueWork(NotificationScheduler.closingSoonWorkName(Section.STRENGTH_ID)).get()
         assertEquals(1, infos.size)
         assertEquals(WorkInfo.State.ENQUEUED, infos.first().state)
     }
@@ -111,7 +132,7 @@ class NotificationSchedulerInstrumentedTest {
         scheduler.reschedule(appStateWithStrength(strength))
 
         val infos =
-            workManager.getWorkInfosForUniqueWork(NotificationScheduler.closingSoonWorkName(SectionType.STRENGTH)).get()
+            workManager.getWorkInfosForUniqueWork(NotificationScheduler.closingSoonWorkName(Section.STRENGTH_ID)).get()
         assertTrue(infos.all { it.state.isFinished })
     }
 
@@ -133,7 +154,78 @@ class NotificationSchedulerInstrumentedTest {
         scheduler.reschedule(appStateWithStrength(strengthCompleted))
 
         val infos =
-            workManager.getWorkInfosForUniqueWork(NotificationScheduler.closingSoonWorkName(SectionType.STRENGTH)).get()
+            workManager.getWorkInfosForUniqueWork(NotificationScheduler.closingSoonWorkName(Section.STRENGTH_ID)).get()
+        assertTrue(infos.all { it.state.isFinished })
+    }
+
+    @Test
+    fun reschedule_enqueues_the_custom_sections_own_reminder_only_when_its_toggle_is_on() {
+        val scheduler = NotificationScheduler(context, clock = FakeClock(now))
+        val customWindow =
+            SectionState(
+                level = 1,
+                dialSegments = 0,
+                streak = 0,
+                phase = Phase.WINDOW,
+                phaseStart = now,
+                phaseDuration = Duration.ofHours(1),
+            )
+        val toggleOff =
+            Section.custom(
+                name = "Yoga Flow",
+                colorKey = SectionColorKey.AMBER,
+                windowDuration = Duration.ofHours(1),
+                restDuration = Duration.ofHours(1),
+                closingReminderEnabled = false,
+                state = customWindow,
+            )
+
+        scheduler.reschedule(appStateWithStrength(restDefault, custom = toggleOff))
+        val withToggleOff =
+            workManager.getWorkInfosForUniqueWork(
+                NotificationScheduler.closingSoonWorkName(Section.CUSTOM_ID),
+            ).get()
+        assertTrue(withToggleOff.all { it.state.isFinished })
+
+        val toggleOn = toggleOff.copy(closingReminderEnabled = true)
+        scheduler.reschedule(appStateWithStrength(restDefault, custom = toggleOn))
+        val withToggleOn =
+            workManager.getWorkInfosForUniqueWork(
+                NotificationScheduler.closingSoonWorkName(Section.CUSTOM_ID),
+            ).get()
+        assertEquals(1, withToggleOn.size)
+        assertEquals(WorkInfo.State.ENQUEUED, withToggleOn.first().state)
+    }
+
+    @Test
+    fun reschedule_cancels_the_custom_sections_reminder_once_it_is_deleted() {
+        val scheduler = NotificationScheduler(context, clock = FakeClock(now))
+        val customWindow =
+            SectionState(
+                level = 1,
+                dialSegments = 0,
+                streak = 0,
+                phase = Phase.WINDOW,
+                phaseStart = now,
+                phaseDuration = Duration.ofHours(1),
+            )
+        val custom =
+            Section.custom(
+                name = "Yoga Flow",
+                colorKey = SectionColorKey.AMBER,
+                windowDuration = Duration.ofHours(1),
+                restDuration = Duration.ofHours(1),
+                closingReminderEnabled = true,
+                state = customWindow,
+            )
+        scheduler.reschedule(appStateWithStrength(restDefault, custom = custom))
+
+        scheduler.reschedule(appStateWithStrength(restDefault, custom = null))
+
+        val infos =
+            workManager.getWorkInfosForUniqueWork(
+                NotificationScheduler.closingSoonWorkName(Section.CUSTOM_ID),
+            ).get()
         assertTrue(infos.all { it.state.isFinished })
     }
 }

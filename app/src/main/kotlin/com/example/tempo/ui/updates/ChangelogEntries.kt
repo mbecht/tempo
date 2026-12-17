@@ -9,6 +9,12 @@ data class ChangelogEntry(
 val changelogEntries =
     listOf(
         ChangelogEntry(
+            version = "1.1.0",
+            description =
+                "New: add your own Custom Exercise with its own name, color and timing. " +
+                    "Cleaner home screen: tap the colored box in each section to log a workout.",
+        ),
+        ChangelogEntry(
             version = "1.0.0",
             description =
                 "Welcome to Tempo! Track Strength, Cardio and Focus workouts, " +

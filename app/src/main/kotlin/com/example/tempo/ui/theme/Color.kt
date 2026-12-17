@@ -20,6 +20,26 @@ val StrengthSalmonLight = Color(0xFFB8473B)
 val CardioMintLight = Color(0xFF1F7A57)
 val FocusVioletLight = Color(0xFF4A4FC4)
 
+/** Phase 7.2's 5 custom section colors, distinct from the 3 built-ins above. */
+val AmberDark = Color(0xFFF5B841)
+val SkyDark = Color(0xFF5EB8F2)
+val OrchidDark = Color(0xFFE58AD8)
+val LimeDark = Color(0xFFA8D85A)
+val SlateDark = Color(0xFFA3B1C2)
+
+val AmberLight = Color(0xFF8F5F00)
+val SkyLight = Color(0xFF1666A0)
+val OrchidLight = Color(0xFF97337F)
+val LimeLight = Color(0xFF4D6E14)
+
+/**
+ * The plan's starting value `#4A5868` reads at 2.802:1 against BarTrackLight
+ * (below the required 3:1) since BarTrackLight is darkened in
+ * [BarTrackLight]'s own deviation. Lightened (same hue/saturation) until the
+ * bar fill clears 3:1, as the plan allows ("adjust until ContrastTest passes").
+ */
+val SlateLight = Color(0xFF536274)
+
 /**
  * Phase 7.1's status-box tokens. `onBox` and `barTrack` are shared by every
  * section color within a theme; `*BoxBackground` is each accent's own muted
@@ -30,12 +50,22 @@ val FocusVioletLight = Color(0xFF4A4FC4)
 val StrengthBoxBackgroundDark = Color(0xFF502521)
 val CardioBoxBackgroundDark = Color(0xFF2A463B)
 val FocusBoxBackgroundDark = Color(0xFF1F2151)
+val AmberBoxBackgroundDark = Color(0xFF4F3F21)
+val SkyBoxBackgroundDark = Color(0xFF233D4E)
+val OrchidBoxBackgroundDark = Color(0xFF482844)
+val LimeBoxBackgroundDark = Color(0xFF3C4829)
+val SlateBoxBackgroundDark = Color(0xFF33383D)
 val OnBoxDark = Color(0xFFF2F2F2)
 val BarTrackDark = Color(0xFF0E0E0E)
 
 val StrengthBoxBackgroundLight = Color(0xFFE6DCDB)
 val CardioBoxBackgroundLight = Color(0xFFDAE7E2)
 val FocusBoxBackgroundLight = Color(0xFFDBDBE6)
+val AmberBoxBackgroundLight = Color(0xFFEBE4D6)
+val SkyBoxBackgroundLight = Color(0xFFD8E2E9)
+val OrchidBoxBackgroundLight = Color(0xFFE6DBE3)
+val LimeBoxBackgroundLight = Color(0xFFE2E8D9)
+val SlateBoxBackgroundLight = Color(0xFFDFE0E2)
 val OnBoxLight = Color(0xFF1A1A1A)
 
 /**

@@ -6,7 +6,8 @@ import com.example.tempo.data.FakeDataStore
 import com.example.tempo.domain.AppState
 import com.example.tempo.domain.FakeClock
 import com.example.tempo.domain.Phase
-import com.example.tempo.domain.SectionType
+import com.example.tempo.domain.Section
+import com.example.tempo.domain.SectionId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -51,15 +52,15 @@ class HomeViewModelTest {
         runTest(mainDispatcherRule.dispatcher) {
             val viewModel = newViewModel()
             val collectJob = launch { viewModel.uiState.collect {} }
-            val emittedEvents = mutableListOf<SectionType>()
+            val emittedEvents = mutableListOf<SectionId>()
             val eventsJob = launch { viewModel.completionEvents.collect { emittedEvents.add(it) } }
             runCurrent()
 
-            viewModel.completeSection(SectionType.STRENGTH)
+            viewModel.completeSection(Section.STRENGTH_ID)
             runCurrent()
 
-            assertEquals(listOf(SectionType.STRENGTH), emittedEvents)
-            val strength = viewModel.uiState.value.sections.first { it.type == SectionType.STRENGTH }
+            assertEquals(listOf(Section.STRENGTH_ID), emittedEvents)
+            val strength = viewModel.uiState.value.sections.first { it.id == Section.STRENGTH_ID }
             assertEquals(Phase.REST, strength.phase)
             assertEquals(1, strength.streak)
 
@@ -74,14 +75,14 @@ class HomeViewModelTest {
             val collectJob = launch { viewModel.uiState.collect {} }
             runCurrent()
 
-            viewModel.completeSection(SectionType.CARDIO)
+            viewModel.completeSection(Section.CARDIO_ID)
             runCurrent()
-            val afterComplete = viewModel.uiState.value.sections.first { it.type == SectionType.CARDIO }
+            val afterComplete = viewModel.uiState.value.sections.first { it.id == Section.CARDIO_ID }
             assertEquals(Phase.REST, afterComplete.phase)
 
             viewModel.undo()
             runCurrent()
-            val afterUndo = viewModel.uiState.value.sections.first { it.type == SectionType.CARDIO }
+            val afterUndo = viewModel.uiState.value.sections.first { it.id == Section.CARDIO_ID }
             assertEquals(Phase.WINDOW, afterUndo.phase)
             assertEquals(0, afterUndo.streak)
 

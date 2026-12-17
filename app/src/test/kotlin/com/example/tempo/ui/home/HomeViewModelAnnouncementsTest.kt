@@ -5,7 +5,7 @@ import com.example.tempo.data.AppStateRepository
 import com.example.tempo.data.FakeDataStore
 import com.example.tempo.domain.AppState
 import com.example.tempo.domain.FakeClock
-import com.example.tempo.domain.SectionType
+import com.example.tempo.domain.Section
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -39,7 +39,7 @@ class HomeViewModelAnnouncementsTest {
             runCurrent()
 
             repeat(3) {
-                viewModel.completeSection(SectionType.STRENGTH)
+                viewModel.completeSection(Section.STRENGTH_ID)
                 runCurrent()
             }
 
@@ -60,7 +60,7 @@ class HomeViewModelAnnouncementsTest {
             runCurrent()
 
             // Puts Strength in WINDOW with a non-zero streak and dial, so the later miss is observable.
-            viewModel.completeSection(SectionType.STRENGTH)
+            viewModel.completeSection(Section.STRENGTH_ID)
             runCurrent()
 
             // Past recovery (1 day) + the next window (3 days), so that window has now expired.
@@ -83,7 +83,7 @@ class HomeViewModelAnnouncementsTest {
             val announceJob = launch { viewModel.accessibilityAnnouncements.collect { announcements.add(it) } }
             runCurrent()
 
-            viewModel.completeSection(SectionType.CARDIO)
+            viewModel.completeSection(Section.CARDIO_ID)
             runCurrent()
             viewModel.undo()
             runCurrent()

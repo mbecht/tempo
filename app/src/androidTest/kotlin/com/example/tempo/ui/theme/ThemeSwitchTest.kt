@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.example.tempo.domain.SectionType
+import com.example.tempo.domain.SectionColorKey
 import com.example.tempo.domain.ThemeOption
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -33,7 +33,7 @@ class ThemeSwitchTest {
         composeTestRule.setContent {
             TempoTheme(themeOption = themeOption) {
                 observedBackground = MaterialTheme.colorScheme.background
-                observedSectionColor = TempoTheme.sectionColors.accentFor(SectionType.STRENGTH)
+                observedSectionColor = TempoTheme.sectionColors.accentFor(SectionColorKey.STRENGTH)
             }
         }
 

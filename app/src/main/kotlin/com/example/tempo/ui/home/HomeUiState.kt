@@ -1,8 +1,12 @@
 package com.example.tempo.ui.home
 
 import com.example.tempo.domain.Phase
+import com.example.tempo.domain.Section
+import com.example.tempo.domain.SectionColorKey
+import com.example.tempo.domain.SectionIconKey
+import com.example.tempo.domain.SectionId
+import com.example.tempo.domain.SectionKind
 import com.example.tempo.domain.SectionState
-import com.example.tempo.domain.SectionType
 import java.time.Duration
 import java.time.Instant
 
@@ -11,7 +15,11 @@ data class HomeUiState(
 )
 
 data class SectionUiState(
-    val type: SectionType,
+    val id: SectionId,
+    val kind: SectionKind,
+    val name: String,
+    val colorKey: SectionColorKey,
+    val iconKey: SectionIconKey,
     val level: Int,
     val streak: Int,
     val phase: Phase,
@@ -22,44 +30,53 @@ data class SectionUiState(
     /** 0f..1f: how much of the current window remains, anchored left (rule 4.1). Only meaningful in WINDOW. */
     val windowRemainingFraction: Float,
     val statusText: String,
+    /** Only set for the [SectionKind.CUSTOM] section — the Edit dialog's prefill. */
+    val windowDuration: Duration? = null,
+    val restDuration: Duration? = null,
+    val closingReminderEnabled: Boolean = false,
 )
 
-internal fun SectionState.toUiState(
-    type: SectionType,
-    now: Instant,
-): SectionUiState {
-    val dialFraction = dialSegments / SectionState.DIAL_SEGMENT_COUNT.toFloat()
-    val remaining = Duration.between(now, phaseEnd).let { if (it.isNegative) Duration.ZERO else it }
-    val total = phaseDuration
+internal fun Section.toUiState(now: Instant): SectionUiState {
+    val dialFraction = state.dialSegments / SectionState.DIAL_SEGMENT_COUNT.toFloat()
+    val remaining = Duration.between(now, state.phaseEnd).let { if (it.isNegative) Duration.ZERO else it }
+    val total = state.phaseDuration
 
     val nextTick =
-        if (level >= SectionState.MAX_LEVEL && dialSegments >= SectionState.DIAL_SEGMENT_COUNT) {
+        if (state.level >= SectionState.MAX_LEVEL && state.dialSegments >= SectionState.DIAL_SEGMENT_COUNT) {
             null
         } else {
-            (dialSegments + 1).coerceAtMost(SectionState.DIAL_SEGMENT_COUNT) / SectionState.DIAL_SEGMENT_COUNT.toFloat()
+            val filledAfterNext = (state.dialSegments + 1).coerceAtMost(SectionState.DIAL_SEGMENT_COUNT)
+            filledAfterNext / SectionState.DIAL_SEGMENT_COUNT.toFloat()
         }
 
     val statusText =
-        when (phase) {
+        when (state.phase) {
             Phase.WINDOW -> formatWindowRemaining(remaining)
             Phase.REST -> formatNextWindowIn(remaining)
         }
 
     val windowRemainingFraction =
-        if (phase == Phase.WINDOW && !total.isZero) {
+        if (state.phase == Phase.WINDOW && !total.isZero) {
             (remaining.toMillis().toFloat() / total.toMillis().toFloat()).coerceIn(0f, 1f)
         } else {
             0f
         }
 
     return SectionUiState(
-        type = type,
-        level = level,
-        streak = streak,
-        phase = phase,
+        id = id,
+        kind = kind,
+        name = name,
+        colorKey = colorKey,
+        iconKey = iconKey,
+        level = state.level,
+        streak = state.streak,
+        phase = state.phase,
         dialFraction = dialFraction,
         nextTickFraction = nextTick,
         windowRemainingFraction = windowRemainingFraction,
         statusText = statusText,
+        windowDuration = windowDuration,
+        restDuration = restDuration,
+        closingReminderEnabled = closingReminderEnabled,
     )
 }

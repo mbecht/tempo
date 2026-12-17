@@ -28,7 +28,7 @@
     <string name="faq_focus_title">Focus</string>
     <string name="faq_focus_body">Training your mind. Examples: meditation, reading, arts &amp; crafts.</string>
     <string name="faq_how_to_title">How to use Tempo</string>
-    <string name="faq_how_to_body">Tap the workout window box after you finish a workout. That section then rests so you can recover. When the rest ends, a workout window opens and its bar slowly empties. Complete a workout before the bar runs out to fill a third of the dial. Fill the dial to reach the next level (up to Level 4). If the bar runs out, you lose your tempo: the dial drops by a third and your streak resets. If the dial is already empty, you drop a level. You can change rest and window lengths in Settings.</string>
+    <string name="faq_how_to_body">Tap the workout window box after you finish a workout. That section then rests so you can recover. When the rest ends, a workout window opens and its bar slowly empties. Complete a workout before the bar runs out to fill a third of the dial. Fill the dial to reach the next level (up to Level 4). If the bar runs out, you lose your tempo: the dial drops by a third and your streak resets. If the dial is already empty, you drop a level. You can change rest and window lengths in Settings. Tap + Custom Exercise to add your own section with its own name, color, window and rest times. Tap the pencil next to its name to edit or delete it.</string>
 
     <!-- App Updates dialog (section 4.4) -->
     <string name="app_updates_title">App Updates</string>

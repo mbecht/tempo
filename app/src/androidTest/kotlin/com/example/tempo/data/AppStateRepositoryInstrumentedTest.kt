@@ -6,7 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.tempo.domain.AppState
 import com.example.tempo.domain.FakeClock
 import com.example.tempo.domain.Phase
-import com.example.tempo.domain.SectionType
+import com.example.tempo.domain.Section
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -47,9 +47,9 @@ class AppStateRepositoryInstrumentedTest {
                 val repo1 = AppStateRepository(dataStore1, FakeClock(t0))
 
                 val initial = repo1.appState.first()
-                assertEquals(1, initial.sections.getValue(SectionType.STRENGTH).level)
+                assertEquals(1, initial.section(Section.STRENGTH_ID).state.level)
 
-                repo1.complete(SectionType.STRENGTH)
+                repo1.complete(Section.STRENGTH_ID)
                 scope1.coroutineContext[Job]!!.cancelAndJoin()
 
                 // Simulate the app being closed for 30 days before relaunch.
@@ -59,7 +59,7 @@ class AppStateRepositoryInstrumentedTest {
                 val repo2 = AppStateRepository(dataStore2, clock2)
 
                 val restarted = repo2.appState.first()
-                val strength = restarted.sections.getValue(SectionType.STRENGTH)
+                val strength = restarted.section(Section.STRENGTH_ID).state
 
                 // 1 day of rest (default recovery) then 29 days of missed 3-day
                 // windows: the completion's progress gets wiped out by misses.

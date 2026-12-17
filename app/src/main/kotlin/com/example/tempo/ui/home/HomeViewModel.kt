@@ -6,7 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.tempo.data.AppStateRepository
 import com.example.tempo.domain.AppState
 import com.example.tempo.domain.Clock
-import com.example.tempo.domain.SectionType
+import com.example.tempo.domain.SectionColorKey
+import com.example.tempo.domain.SectionId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -17,33 +18,29 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Duration
 
 class HomeViewModel(
     private val repository: AppStateRepository,
     private val clock: Clock,
     tickIntervalMillis: Long = TICK_INTERVAL_MILLIS,
 ) : ViewModel() {
-    private val _completionEvents = MutableSharedFlow<SectionType>(extraBufferCapacity = 1)
-    val completionEvents: SharedFlow<SectionType> = _completionEvents.asSharedFlow()
+    private val _completionEvents = MutableSharedFlow<SectionId>(extraBufferCapacity = 1)
+    val completionEvents: SharedFlow<SectionId> = _completionEvents.asSharedFlow()
 
     /** Section 7's "announce level-ups and misses with a live region": one line of text per event. */
-    private val _accessibilityAnnouncements = MutableSharedFlow<String>(extraBufferCapacity = SectionType.entries.size)
+    private val _accessibilityAnnouncements = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val accessibilityAnnouncements: SharedFlow<String> = _accessibilityAnnouncements.asSharedFlow()
 
     private var previousAppState: AppState? = null
-    private var lastCompletedSection: SectionType? = null
-    private var suppressedUndoSection: SectionType? = null
+    private var lastCompletedSection: SectionId? = null
+    private var suppressedUndoSection: SectionId? = null
 
     val uiState =
         combine(repository.appState, ticker(tickIntervalMillis)) { appState, _ ->
             emitSectionEvents(appState)
             val now = clock.now()
-            HomeUiState(
-                sections =
-                    SectionType.entries.map { type ->
-                        appState.sections.getValue(type).toUiState(type, now)
-                    },
-            )
+            HomeUiState(sections = appState.sections.map { it.toUiState(now) })
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeUiState())
 
     /** Call from ON_RESUME: recalculates catch-up immediately instead of waiting for the next tick. */
@@ -51,11 +48,11 @@ class HomeViewModel(
         viewModelScope.launch { repository.advanceIfNeeded() }
     }
 
-    fun completeSection(section: SectionType) {
+    fun completeSection(sectionId: SectionId) {
         viewModelScope.launch {
-            repository.complete(section)
-            lastCompletedSection = section
-            _completionEvents.emit(section)
+            repository.complete(sectionId)
+            lastCompletedSection = sectionId
+            _completionEvents.emit(sectionId)
         }
     }
 
@@ -68,29 +65,58 @@ class HomeViewModel(
         }
     }
 
+    fun addCustomSection(
+        name: String,
+        colorKey: SectionColorKey,
+        windowDuration: Duration,
+        restDuration: Duration,
+        closingReminderEnabled: Boolean,
+    ) {
+        viewModelScope.launch {
+            repository.addCustomSection(name, colorKey, windowDuration, restDuration, closingReminderEnabled)
+        }
+    }
+
+    fun updateCustomSection(
+        name: String,
+        colorKey: SectionColorKey,
+        windowDuration: Duration,
+        restDuration: Duration,
+        closingReminderEnabled: Boolean,
+    ) {
+        viewModelScope.launch {
+            repository.updateCustomSection(name, colorKey, windowDuration, restDuration, closingReminderEnabled)
+        }
+    }
+
+    fun deleteCustomSection() {
+        viewModelScope.launch { repository.deleteCustomSection() }
+    }
+
     /**
-     * Compares [appState] against the previous emission to detect level-ups and misses
-     * per section (rules 3.2 and 3.3), skipping the one section [undo] just restored so
-     * that reverting a completion is never announced as a miss.
+     * Compares [appState] against the previous emission to detect level-ups and misses per
+     * section (rules 3.2 and 3.3), skipping the one section [undo] just restored so that
+     * reverting a completion is never announced as a miss. A section present in only one of the
+     * two states (just added or just deleted) has nothing to compare, so it is skipped too.
      */
     private suspend fun emitSectionEvents(appState: AppState) {
         val previous = previousAppState
         previousAppState = appState
         if (previous == null || previous === appState) return
 
-        for (type in SectionType.entries) {
-            val old = previous.sections.getValue(type)
-            val new = appState.sections.getValue(type)
+        for (section in appState.sections) {
+            val old = previous.sectionOrNull(section.id)?.state ?: continue
+            val new = section.state
             if (old == new) continue
-            if (type == suppressedUndoSection) {
+            if (section.id == suppressedUndoSection) {
                 suppressedUndoSection = null
                 continue
             }
             val wasReset = old.streak > 0 || new.level < old.level || new.dialSegments < old.dialSegments
             val event =
                 when {
-                    new.level > old.level -> SectionEvent.LeveledUp(type, new.level)
-                    new.streak == 0 && wasReset -> SectionEvent.Missed(type)
+                    new.level > old.level -> SectionEvent.LeveledUp(section.name, new.level)
+                    new.streak == 0 && wasReset -> SectionEvent.Missed(section.name)
                     else -> null
                 }
             event?.let { _accessibilityAnnouncements.emit(it.announcement()) }

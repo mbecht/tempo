@@ -13,7 +13,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
-import com.example.tempo.domain.SectionType
+import com.example.tempo.domain.SectionIconKey
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -37,7 +37,7 @@ private const val FULL_SWEEP_DEGREES = 360f
  */
 @Composable
 fun RadialDial(
-    section: SectionType,
+    iconKey: SectionIconKey,
     fraction: Float,
     nextTickFraction: Float?,
     accentColor: Color,
@@ -46,7 +46,7 @@ fun RadialDial(
     Box(modifier = modifier.size(DIAL_SIZE_DP.dp), contentAlignment = Alignment.Center) {
         DialArc(fraction = fraction, tickFraction = nextTickFraction, accentColor = accentColor)
         Icon(
-            imageVector = section.icon(),
+            imageVector = iconKey.icon(),
             contentDescription = null,
             tint = accentColor,
             modifier = Modifier.size(ICON_SIZE_DP.dp),

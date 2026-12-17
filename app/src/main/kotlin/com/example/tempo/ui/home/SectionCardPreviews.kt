@@ -8,13 +8,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.tempo.domain.Phase
-import com.example.tempo.domain.SectionType
+import com.example.tempo.domain.Section
+import com.example.tempo.domain.SectionColorKey
+import com.example.tempo.domain.SectionIconKey
+import com.example.tempo.domain.SectionKind
 import com.example.tempo.domain.ThemeOption
 import com.example.tempo.ui.theme.TempoTheme
 
 private val windowFull =
     SectionUiState(
-        type = SectionType.STRENGTH,
+        id = Section.STRENGTH_ID,
+        kind = SectionKind.BUILT_IN,
+        name = "Strength",
+        colorKey = SectionColorKey.STRENGTH,
+        iconKey = SectionIconKey.HEART,
         level = 2,
         streak = 5,
         phase = Phase.WINDOW,
@@ -26,7 +33,11 @@ private val windowFull =
 
 private val windowNearlyEmpty =
     SectionUiState(
-        type = SectionType.CARDIO,
+        id = Section.CARDIO_ID,
+        kind = SectionKind.BUILT_IN,
+        name = "Cardio",
+        colorKey = SectionColorKey.CARDIO,
+        iconKey = SectionIconKey.BOLT,
         level = 2,
         streak = 5,
         phase = Phase.WINDOW,
@@ -38,7 +49,11 @@ private val windowNearlyEmpty =
 
 private val resting =
     SectionUiState(
-        type = SectionType.FOCUS,
+        id = Section.FOCUS_ID,
+        kind = SectionKind.BUILT_IN,
+        name = "Focus",
+        colorKey = SectionColorKey.FOCUS,
+        iconKey = SectionIconKey.EYE,
         level = 3,
         streak = 8,
         phase = Phase.REST,
@@ -50,7 +65,11 @@ private val resting =
 
 private val levelFourFull =
     SectionUiState(
-        type = SectionType.STRENGTH,
+        id = Section.STRENGTH_ID,
+        kind = SectionKind.BUILT_IN,
+        name = "Strength",
+        colorKey = SectionColorKey.STRENGTH,
+        iconKey = SectionIconKey.HEART,
         level = 4,
         streak = 20,
         phase = Phase.WINDOW,
@@ -60,14 +79,31 @@ private val levelFourFull =
         statusText = "1d 20h left",
     )
 
+private val customSection =
+    SectionUiState(
+        id = Section.CUSTOM_ID,
+        kind = SectionKind.CUSTOM,
+        name = "Yoga Flow",
+        colorKey = SectionColorKey.AMBER,
+        iconKey = SectionIconKey.STAR,
+        level = 1,
+        streak = 2,
+        phase = Phase.WINDOW,
+        dialFraction = 1f / 3f,
+        nextTickFraction = 2f / 3f,
+        windowRemainingFraction = 0.8f,
+        statusText = "3h left",
+    )
+
 @Composable
 private fun PreviewCard(state: SectionUiState) {
     Surface {
         SectionCard(
             state = state,
-            colors = TempoTheme.sectionColors.setFor(state.type),
+            colors = TempoTheme.sectionColors.setFor(state.colorKey),
             onComplete = {},
             modifier = Modifier.padding(16.dp),
+            onEdit = if (state.kind == SectionKind.CUSTOM) ({}) else null,
         )
     }
 }
@@ -120,20 +156,24 @@ private fun LevelFourFullLightPreview() {
     TempoTheme(themeOption = ThemeOption.LIGHT) { PreviewCard(levelFourFull) }
 }
 
+@Preview(name = "Custom section - Dark", showBackground = true)
+@Composable
+private fun CustomSectionDarkPreview() {
+    TempoTheme { PreviewCard(customSection) }
+}
+
+@Preview(name = "Custom section - Light", showBackground = true)
+@Composable
+private fun CustomSectionLightPreview() {
+    TempoTheme(themeOption = ThemeOption.LIGHT) { PreviewCard(customSection) }
+}
+
 @Preview(name = "Home screen - Dark", showBackground = true, widthDp = 360, heightDp = 640)
 @Composable
 private fun HomeScreenDarkPreview() {
     TempoTheme {
         HomeScreen(
-            uiState =
-                HomeUiState(
-                    sections =
-                        listOf(
-                            windowFull.copy(type = SectionType.STRENGTH),
-                            windowNearlyEmpty.copy(type = SectionType.CARDIO),
-                            resting.copy(type = SectionType.FOCUS),
-                        ),
-                ),
+            uiState = HomeUiState(sections = listOf(customSection, windowFull, windowNearlyEmpty, resting)),
             snackbarHostState = SnackbarHostState(),
             onComplete = {},
             onOpenAppUpdates = {},
@@ -148,15 +188,7 @@ private fun HomeScreenDarkPreview() {
 private fun HomeScreenLightPreview() {
     TempoTheme(themeOption = ThemeOption.LIGHT) {
         HomeScreen(
-            uiState =
-                HomeUiState(
-                    sections =
-                        listOf(
-                            windowFull.copy(type = SectionType.STRENGTH),
-                            windowNearlyEmpty.copy(type = SectionType.CARDIO),
-                            resting.copy(type = SectionType.FOCUS),
-                        ),
-                ),
+            uiState = HomeUiState(sections = listOf(customSection, windowFull, windowNearlyEmpty, resting)),
             snackbarHostState = SnackbarHostState(),
             onComplete = {},
             onOpenAppUpdates = {},

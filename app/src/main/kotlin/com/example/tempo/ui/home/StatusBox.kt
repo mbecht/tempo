@@ -43,7 +43,7 @@ fun StatusBox(
             Modifier
                 .clickable(onClickLabel = null, role = Role.Button, onClick = onComplete)
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "Complete ${state.type.displayName()} workout, ${state.statusText}"
+                    contentDescription = "Complete ${state.name} workout, ${state.statusText}"
                 }
         } else {
             Modifier

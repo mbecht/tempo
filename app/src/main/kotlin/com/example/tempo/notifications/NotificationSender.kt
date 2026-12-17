@@ -7,7 +7,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.tempo.MainActivity
 import com.example.tempo.R
-import com.example.tempo.domain.SectionType
+import com.example.tempo.domain.Section
 
 /**
  * Builds and shows the two notification types (section 3.8). Tapping either opens the home screen
@@ -17,7 +17,7 @@ import com.example.tempo.domain.SectionType
 class NotificationSender(private val context: Context) {
     private val manager = NotificationManagerCompat.from(context)
 
-    fun sendWindowOpenNotification(sections: List<SectionType>) {
+    fun sendWindowOpenNotification(sections: List<Section>) {
         if (sections.isEmpty() || !manager.areNotificationsEnabled()) return
         TempoNotificationChannels.ensureCreated(context)
         manager.notify(
@@ -30,7 +30,7 @@ class NotificationSender(private val context: Context) {
         )
     }
 
-    fun sendClosingSoonNotification(sections: List<SectionType>) {
+    fun sendClosingSoonNotification(sections: List<Section>) {
         if (sections.isEmpty() || !manager.areNotificationsEnabled()) return
         TempoNotificationChannels.ensureCreated(context)
         manager.notify(
@@ -39,6 +39,20 @@ class NotificationSender(private val context: Context) {
                 channelId = TempoNotificationChannels.CLOSING_SOON_CHANNEL_ID,
                 title = context.getString(R.string.notification_closing_soon_title),
                 text = closingSoonMessage(sections),
+            ),
+        )
+    }
+
+    /** Phase 7.2's custom reminder: always its own notification, never combined with the built-in warnings. */
+    fun sendCustomClosingSoonNotification(section: Section) {
+        if (!manager.areNotificationsEnabled()) return
+        TempoNotificationChannels.ensureCreated(context)
+        manager.notify(
+            CUSTOM_CLOSING_SOON_NOTIFICATION_ID,
+            buildNotification(
+                channelId = TempoNotificationChannels.CLOSING_SOON_CHANNEL_ID,
+                title = context.getString(R.string.notification_closing_soon_title),
+                text = customClosingSoonMessage(section),
             ),
         )
     }
@@ -69,5 +83,6 @@ class NotificationSender(private val context: Context) {
     companion object {
         private const val WINDOW_OPEN_NOTIFICATION_ID = 1
         private const val CLOSING_SOON_NOTIFICATION_ID = 2
+        private const val CUSTOM_CLOSING_SOON_NOTIFICATION_ID = 3
     }
 }
