@@ -21,6 +21,7 @@ fun FaqDialog(onDismiss: () -> Unit) {
         FaqSection(stringResource(R.string.faq_cardio_title), stringResource(R.string.faq_cardio_body))
         FaqSection(stringResource(R.string.faq_focus_title), stringResource(R.string.faq_focus_body))
         FaqSection(stringResource(R.string.faq_how_to_title), stringResource(R.string.faq_how_to_body))
+        FaqSection(stringResource(R.string.faq_privacy_title), stringResource(R.string.faq_privacy_body))
     }
 }
 
