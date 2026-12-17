@@ -6,9 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * WCAG 2.1 contrast ratios (section 6 of the implementation plan): normal
- * text needs >= 4.5:1; large text, icons, the dial arc and bar fills against
- * their background need >= 3:1.
+ * WCAG 2.1 contrast ratios (section 6 of the implementation plan, extended by
+ * Phase 7.1's "Section palette"): normal text needs >= 4.5:1; large text,
+ * icons, the dial arc and bar fills against their background need >= 3:1.
  */
 class ContrastTest {
     private fun contrastRatio(
@@ -51,30 +51,68 @@ class ContrastTest {
     }
 
     @Test
-    fun `dark theme section colors pass large text and icon contrast against onSectionColor`() {
-        assertLargeOrIconContrast(OnSectionColorDark, StrengthSalmonDark, "dark strength/onSectionColor")
-        assertLargeOrIconContrast(OnSectionColorDark, CardioMintDark, "dark cardio/onSectionColor")
-        assertLargeOrIconContrast(OnSectionColorDark, FocusVioletDark, "dark focus/onSectionColor")
+    fun `dark theme section titles pass normal text contrast against the card surface`() {
+        for (key in SectionColorKey.entries) {
+            val accent = DarkSectionColors.setFor(key).accent
+            assertNormalTextContrast(accent, DarkSurface, "dark $key title/surface")
+        }
     }
 
     @Test
-    fun `light theme section colors pass large text and icon contrast against onSectionColor`() {
-        assertLargeOrIconContrast(OnSectionColorLight, StrengthSalmonLight, "light strength/onSectionColor")
-        assertLargeOrIconContrast(OnSectionColorLight, CardioMintLight, "light cardio/onSectionColor")
-        assertLargeOrIconContrast(OnSectionColorLight, FocusVioletLight, "light focus/onSectionColor")
+    fun `light theme section titles pass normal text contrast against the card surface`() {
+        for (key in SectionColorKey.entries) {
+            val accent = LightSectionColors.setFor(key).accent
+            assertNormalTextContrast(accent, LightSurface, "light $key title/surface")
+        }
+    }
+
+    @Test
+    fun `dark theme onBox passes normal text contrast against boxBackground`() {
+        for (key in SectionColorKey.entries) {
+            val set = DarkSectionColors.setFor(key)
+            assertNormalTextContrast(set.onBox, set.boxBackground, "dark $key onBox/boxBackground")
+        }
+    }
+
+    @Test
+    fun `light theme onBox passes normal text contrast against boxBackground`() {
+        for (key in SectionColorKey.entries) {
+            val set = LightSectionColors.setFor(key)
+            assertNormalTextContrast(set.onBox, set.boxBackground, "light $key onBox/boxBackground")
+        }
+    }
+
+    @Test
+    fun `dark theme accent fill passes non-text contrast against boxBackground and barTrack`() {
+        for (key in SectionColorKey.entries) {
+            val set = DarkSectionColors.setFor(key)
+            assertLargeOrIconContrast(set.accent, set.boxBackground, "dark $key accent/boxBackground")
+            assertLargeOrIconContrast(set.accent, set.barTrack, "dark $key accent/barTrack")
+        }
+    }
+
+    @Test
+    fun `light theme accent fill passes non-text contrast against boxBackground and barTrack`() {
+        for (key in SectionColorKey.entries) {
+            val set = LightSectionColors.setFor(key)
+            assertLargeOrIconContrast(set.accent, set.boxBackground, "light $key accent/boxBackground")
+            assertLargeOrIconContrast(set.accent, set.barTrack, "light $key accent/barTrack")
+        }
     }
 
     @Test
     fun `dark theme section colors pass non-text contrast against the card surface`() {
-        assertLargeOrIconContrast(StrengthSalmonDark, DarkSurface, "dark strength/surface (dial arc, bar fill)")
-        assertLargeOrIconContrast(CardioMintDark, DarkSurface, "dark cardio/surface (dial arc, bar fill)")
-        assertLargeOrIconContrast(FocusVioletDark, DarkSurface, "dark focus/surface (dial arc, bar fill)")
+        for (key in SectionColorKey.entries) {
+            val accent = DarkSectionColors.setFor(key).accent
+            assertLargeOrIconContrast(accent, DarkSurface, "dark $key accent/surface (dial arc)")
+        }
     }
 
     @Test
     fun `light theme section colors pass non-text contrast against the card surface`() {
-        assertLargeOrIconContrast(StrengthSalmonLight, LightSurface, "light strength/surface (dial arc, bar fill)")
-        assertLargeOrIconContrast(CardioMintLight, LightSurface, "light cardio/surface (dial arc, bar fill)")
-        assertLargeOrIconContrast(FocusVioletLight, LightSurface, "light focus/surface (dial arc, bar fill)")
+        for (key in SectionColorKey.entries) {
+            val accent = LightSectionColors.setFor(key).accent
+            assertLargeOrIconContrast(accent, LightSurface, "light $key accent/surface (dial arc)")
+        }
     }
 }

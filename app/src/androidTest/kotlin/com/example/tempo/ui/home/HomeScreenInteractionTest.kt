@@ -1,9 +1,13 @@
 package com.example.tempo.ui.home
 
 import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.fetchSemanticsNodes
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.datastore.core.DataStoreFactory
@@ -27,7 +31,11 @@ import java.io.File
 import java.time.Instant
 import java.util.UUID
 
-/** Section 7's required Compose UI tests: the Complete flow (section 4.1) and the Undo flow (rule 3.6). */
+/**
+ * Section 7's required Compose UI tests: the Complete flow (section 4.1) and
+ * the Undo flow (rule 3.6), updated for Phase 7.1's status box (the box
+ * itself is the tap target now, with no separate "Complete" button).
+ */
 @RunWith(AndroidJUnit4::class)
 class HomeScreenInteractionTest {
     @get:Rule
@@ -67,7 +75,7 @@ class HomeScreenInteractionTest {
 
     @Test
     fun completing_a_workout_moves_the_section_to_rest_and_offers_undo() {
-        composeTestRule.onAllNodesWithText("Complete")[0].performClick()
+        composeTestRule.onAllNodesWithText("Tap to complete")[0].performClick()
 
         // The repository's DataStore write finishes on a background dispatcher the
         // test's idling resources don't track by themselves, so poll instead of a
@@ -81,7 +89,7 @@ class HomeScreenInteractionTest {
 
     @Test
     fun undo_restores_the_section_to_its_workout_window() {
-        composeTestRule.onAllNodesWithText("Complete")[0].performClick()
+        composeTestRule.onAllNodesWithText("Tap to complete")[0].performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.onAllNodesWithText("Workout complete. Rest and Recover").fetchSemanticsNodes().isNotEmpty()
         }
@@ -91,6 +99,20 @@ class HomeScreenInteractionTest {
             composeTestRule.onAllNodesWithText("Workout complete. Rest and Recover").fetchSemanticsNodes().isEmpty()
         }
 
-        composeTestRule.onAllNodesWithText("Complete")[0].assertExists()
+        composeTestRule.onAllNodesWithText("Tap to complete")[0].assertExists()
+    }
+
+    @Test
+    fun window_status_box_is_clickable_and_rest_status_box_is_not() {
+        composeTestRule.onAllNodesWithText("Tap to complete")[0].performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithText("Workout complete. Rest and Recover").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeTestRule
+            .onNode(hasText("Workout complete. Rest and Recover", substring = true))
+            .assertHasNoClickAction()
+
+        composeTestRule.onAllNodesWithText("Tap to complete")[0].assertHasClickAction()
     }
 }

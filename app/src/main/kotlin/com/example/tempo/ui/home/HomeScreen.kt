@@ -114,7 +114,7 @@ fun HomeScreen(
             uiState.sections.forEach { section ->
                 SectionCard(
                     state = section,
-                    accentColor = TempoTheme.sectionColors.colorFor(section.type),
+                    colors = TempoTheme.sectionColors.setFor(section.type),
                     onComplete = onComplete,
                 )
             }

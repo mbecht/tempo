@@ -65,7 +65,7 @@ private fun PreviewCard(state: SectionUiState) {
     Surface {
         SectionCard(
             state = state,
-            accentColor = TempoTheme.sectionColors.colorFor(state.type),
+            colors = TempoTheme.sectionColors.setFor(state.type),
             onComplete = {},
             modifier = Modifier.padding(16.dp),
         )

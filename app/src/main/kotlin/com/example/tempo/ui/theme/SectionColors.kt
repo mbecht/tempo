@@ -5,39 +5,81 @@ import androidx.compose.ui.graphics.Color
 import com.example.tempo.domain.SectionType
 
 /**
- * Per-section accent colors (section 4.1): used for the radial dial arc, the
- * window bar fill, and a card's accent border/tint. [onSectionColor] is the
- * text/icon color used when drawn on top of one of these colors directly
- * (e.g. a filled button), not on the card background.
+ * A section color's four tokens (plan section "Section palette"): [accent]
+ * colors the title, dial arc and window-bar fill; [boxBackground] and [onBox]
+ * are the tinted status box's background and its text/tick color; [barTrack]
+ * is the "spent" empty track behind the bar fill.
  */
-data class SectionColors(
-    val strength: Color,
-    val cardio: Color,
-    val focus: Color,
-    val onSectionColor: Color,
+data class SectionColorSet(
+    val accent: Color,
+    val boxBackground: Color,
+    val onBox: Color,
+    val barTrack: Color,
+)
+
+/** Looks a theme's [SectionColorSet]s up by [SectionColorKey], per that type's doc. */
+class SectionColors(
+    private val sets: Map<SectionColorKey, SectionColorSet>,
 ) {
-    fun colorFor(section: SectionType): Color =
-        when (section) {
-            SectionType.STRENGTH -> strength
-            SectionType.CARDIO -> cardio
-            SectionType.FOCUS -> focus
-        }
+    fun setFor(key: SectionColorKey): SectionColorSet = sets.getValue(key)
+
+    fun setFor(section: SectionType): SectionColorSet = setFor(section.toColorKey())
+
+    fun accentFor(section: SectionType): Color = setFor(section).accent
 }
 
 val DarkSectionColors =
     SectionColors(
-        strength = StrengthSalmonDark,
-        cardio = CardioMintDark,
-        focus = FocusVioletDark,
-        onSectionColor = OnSectionColorDark,
+        mapOf(
+            SectionColorKey.STRENGTH to
+                SectionColorSet(
+                    accent = StrengthSalmonDark,
+                    boxBackground = StrengthBoxBackgroundDark,
+                    onBox = OnBoxDark,
+                    barTrack = BarTrackDark,
+                ),
+            SectionColorKey.CARDIO to
+                SectionColorSet(
+                    accent = CardioMintDark,
+                    boxBackground = CardioBoxBackgroundDark,
+                    onBox = OnBoxDark,
+                    barTrack = BarTrackDark,
+                ),
+            SectionColorKey.FOCUS to
+                SectionColorSet(
+                    accent = FocusVioletDark,
+                    boxBackground = FocusBoxBackgroundDark,
+                    onBox = OnBoxDark,
+                    barTrack = BarTrackDark,
+                ),
+        ),
     )
 
 val LightSectionColors =
     SectionColors(
-        strength = StrengthSalmonLight,
-        cardio = CardioMintLight,
-        focus = FocusVioletLight,
-        onSectionColor = OnSectionColorLight,
+        mapOf(
+            SectionColorKey.STRENGTH to
+                SectionColorSet(
+                    accent = StrengthSalmonLight,
+                    boxBackground = StrengthBoxBackgroundLight,
+                    onBox = OnBoxLight,
+                    barTrack = BarTrackLight,
+                ),
+            SectionColorKey.CARDIO to
+                SectionColorSet(
+                    accent = CardioMintLight,
+                    boxBackground = CardioBoxBackgroundLight,
+                    onBox = OnBoxLight,
+                    barTrack = BarTrackLight,
+                ),
+            SectionColorKey.FOCUS to
+                SectionColorSet(
+                    accent = FocusVioletLight,
+                    boxBackground = FocusBoxBackgroundLight,
+                    onBox = OnBoxLight,
+                    barTrack = BarTrackLight,
+                ),
+        ),
     )
 
 val LocalSectionColors = staticCompositionLocalOf { DarkSectionColors }
