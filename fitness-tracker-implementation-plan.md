@@ -63,7 +63,7 @@ State is **calculated from saved timestamps** whenever the app opens or a worker
 Changing recovery or window length only affects **future** phases. Each phase stores its own start time and duration when it starts.
 
 ### 3.6 Undo
-After "Complete", a snackbar shows **"Workout logged · Undo"** for 5 seconds. Undo restores that section's exact previous state, including level, dial, streak and phase timestamps. Only the most recent completion can be undone.
+After "Complete", the section's status box stays tappable and reads **"Workout logged · Tap to undo"** for 30 seconds, then fades to its normal rest copy and stops being tappable until its next workout window. Undo restores that section's exact previous state, including level, dial, streak and phase timestamps. Only the most recent completion can be undone.
 
 ### 3.7 Settings and defaults
 
@@ -179,7 +179,7 @@ Same dialog style. It shows "Version x.y.z" (read from `BuildConfig.VERSION_NAME
 ### Phase 2 – Persistence and repository
 - `AppStateRepository` backed by DataStore (JSON). It exposes `Flow<AppState>` and suspend functions for `complete(section)`, `undo()`, `updateSettings(...)`.
 - Every read runs `advance(now)` and saves the result if anything changed.
-- Undo: keep the previous `SectionState` in memory with its timestamp, valid for 5 seconds.
+- Undo: keep the previous `SectionState` in memory with its timestamp, valid for 30 seconds.
 - Tests: round-trip serialization, first-launch default state, undo restores the exact previous state.
 
 **Done when:** state survives app restarts, and killing the app and reopening it after a simulated time jump gives the correct catch-up state.
@@ -203,7 +203,7 @@ Same dialog style. It shows "Version x.y.z" (read from `BuildConfig.VERSION_NAME
 
 ### Phase 4 – Home screen UI
 - `HomeViewModel` maps `AppState` + `now` to a `HomeUiState` (time remaining strings, bar fraction, dial fraction, tick position). It ticks every 60 seconds while the screen is visible and recalculates on `ON_RESUME`.
-- Composables: `TopBar`, `SectionCard`, `RadialDial` (Canvas), `WindowBar` (Canvas or `LinearProgressIndicator` styled to empty toward the left), `RestBox`, `CompleteButton`, plus the undo `Snackbar`.
+- Composables: `TopBar`, `SectionCard`, `RadialDial` (Canvas), `WindowBar` (Canvas or `LinearProgressIndicator` styled to empty toward the left), `RestBox`, `UndoBox`, `CompleteButton`.
 - Icons: use Material Symbols (`Favorite` for heart, `Bolt`, `Visibility` for eye, `Newspaper`, `HelpOutline`, `Settings`) or simple vector drawables.
 - Compose previews for every card state: window full, window nearly empty, rest, Level 4 full, in both themes.
 
@@ -257,11 +257,11 @@ Target card layout:
 1. **No colored card border.** Remove the colored border or accent from each section card. Cards use the plain surface color.
 2. **Colored section titles.** Draw each section title (Strength, Cardio, Focus) in its section color: the theme's `accent` (see the palette below). The contrast test must confirm each title against the card surface reaches at least 4.5:1 in both themes.
 3. **The whole status box completes the workout.** Remove the "Complete" button.
-   - In `WINDOW`, the whole lower status box is a single tappable area. Tapping it logs the workout, with the same behavior and 5-second Undo snackbar as before.
+   - In `WINDOW`, the whole lower status box is a single tappable area. Tapping it logs the workout, with the same behavior as before (rule 3.6's 30-second undo window).
    - Show a ripple on press, and give it at least 48dp of height.
    - Give it `Role.Button` and a content description such as "Complete Strength workout, 2 days 4 hours left".
    - Add a small "Tap to complete" line inside the box so users can tell it's tappable.
-   - In `REST`, the box is not clickable and has no ripple, and TalkBack doesn't call it a button.
+   - For the 30 seconds after a completion, the box stays tappable to undo and shows "Tap to undo" instead. Once that window closes, it fades to the static `REST` copy, which is not clickable, has no ripple, and TalkBack doesn't call it a button.
 4. **Tinted status box background.** Give the status box a rounded background (12dp corner radius) inset from the card edges by 12dp on the left, right and bottom, so it never touches the card edge.
    - The color is a darker, less saturated version of the section color, defined per theme as `boxBackground` (see the palette below).
    - Text in the box uses `onBox`. Every text, bar and tick color in the box must pass the contrast test against `boxBackground`: text needs at least 4.5:1, and the bar fill against `boxBackground` needs at least 3:1.

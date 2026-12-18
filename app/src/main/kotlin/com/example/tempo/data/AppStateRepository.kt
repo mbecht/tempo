@@ -280,6 +280,6 @@ class AppStateRepository(
     )
 
     companion object {
-        val UNDO_WINDOW: Duration = Duration.ofSeconds(5)
+        val UNDO_WINDOW: Duration = Duration.ofSeconds(30)
     }
 }

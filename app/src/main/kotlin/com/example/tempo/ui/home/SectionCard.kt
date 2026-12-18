@@ -32,6 +32,7 @@ fun SectionCard(
     state: SectionUiState,
     colors: SectionColorSet,
     onComplete: (SectionId) -> Unit,
+    onUndo: (SectionId) -> Unit,
     modifier: Modifier = Modifier,
     onEdit: (() -> Unit)? = null,
 ) {
@@ -81,6 +82,7 @@ fun SectionCard(
                 state = state,
                 colors = colors,
                 onComplete = { onComplete(state.id) },
+                onUndo = { onUndo(state.id) },
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
             )
         }

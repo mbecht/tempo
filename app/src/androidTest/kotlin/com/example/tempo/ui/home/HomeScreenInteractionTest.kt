@@ -44,6 +44,7 @@ class HomeScreenInteractionTest {
     private lateinit var file: File
     private lateinit var scope: CoroutineScope
     private lateinit var viewModel: HomeViewModel
+    private lateinit var clock: FakeClock
 
     @Before
     fun setUp() {
@@ -51,7 +52,7 @@ class HomeScreenInteractionTest {
         file = File(context.filesDir, "ui_test_home_${UUID.randomUUID()}.json")
         scope = CoroutineScope(SupervisorJob())
         val dataStore = DataStoreFactory.create(serializer = AppStateSerializer, scope = scope) { file }
-        val clock = FakeClock(Instant.parse("2026-01-01T00:00:00Z"))
+        clock = FakeClock(Instant.parse("2026-01-01T00:00:00Z"))
         val repository = AppStateRepository(dataStore, clock)
         viewModel = HomeViewModel(repository, clock)
 
@@ -81,22 +82,22 @@ class HomeScreenInteractionTest {
         // test's idling resources don't track by themselves, so poll instead of a
         // single waitForIdle.
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.onAllNodesWithText("Workout complete. Rest and Recover").fetchSemanticsNodes().isNotEmpty()
+            composeTestRule.onAllNodesWithText("Workout logged").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeTestRule.onNodeWithText("Workout logged").assertExists()
+        composeTestRule.onNodeWithText("Tap to undo").assertExists()
     }
 
     @Test
     fun undo_restores_the_section_to_its_workout_window() {
         composeTestRule.onAllNodesWithText("Tap to complete")[0].performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.onAllNodesWithText("Workout complete. Rest and Recover").fetchSemanticsNodes().isNotEmpty()
+            composeTestRule.onAllNodesWithText("Workout logged").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeTestRule.onNodeWithText("Undo").performClick()
+        composeTestRule.onNodeWithText("Workout logged").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.onAllNodesWithText("Workout complete. Rest and Recover").fetchSemanticsNodes().isEmpty()
+            composeTestRule.onAllNodesWithText("Workout logged").fetchSemanticsNodes().isEmpty()
         }
 
         composeTestRule.onAllNodesWithText("Tap to complete")[0].assertExists()
@@ -106,13 +107,22 @@ class HomeScreenInteractionTest {
     fun window_status_box_is_clickable_and_rest_status_box_is_not() {
         composeTestRule.onAllNodesWithText("Tap to complete")[0].performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithText("Workout logged").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Still within the 30-second undo window (rule 3.6): the box stays clickable.
+        composeTestRule
+            .onNode(hasText("Workout logged", substring = true))
+            .assertHasClickAction()
+
+        // Past the window: the box falls back to the static, non-clickable rest copy.
+        clock.advanceBy(AppStateRepository.UNDO_WINDOW.plusSeconds(1))
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.onAllNodesWithText("Workout complete. Rest and Recover").fetchSemanticsNodes().isNotEmpty()
         }
 
         composeTestRule
             .onNode(hasText("Workout complete. Rest and Recover", substring = true))
             .assertHasNoClickAction()
-
-        composeTestRule.onAllNodesWithText("Tap to complete")[0].assertHasClickAction()
     }
 }

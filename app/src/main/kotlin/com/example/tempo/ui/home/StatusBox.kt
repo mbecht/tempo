@@ -1,5 +1,6 @@
 package com.example.tempo.ui.home
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,26 +28,36 @@ private const val STATUS_BOX_MIN_HEIGHT_DP = 48
 /**
  * Phase 7.1's tinted status box. In [Phase.WINDOW] the whole box completes
  * the workout (rule 3): a single tappable area with a ripple, `Role.Button`
- * and a content description, plus a "Tap to complete" hint. In
- * [Phase.REST] it is static — not clickable, no ripple, no button role.
+ * and a content description, plus a "Tap to complete" hint. For the 30
+ * seconds after a completion (rule 3.6, [SectionUiState.canUndo]) the box
+ * stays just as tappable, now to undo instead, with a "Tap to undo" hint
+ * that fades into the static rest copy once that window closes — at which
+ * point the box is no longer clickable until its next workout window.
  */
 @Composable
 fun StatusBox(
     state: SectionUiState,
     colors: SectionColorSet,
     onComplete: () -> Unit,
+    onUndo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isWindow = state.phase == Phase.WINDOW
     val clickModifier =
-        if (isWindow) {
-            Modifier
-                .clickable(onClickLabel = null, role = Role.Button, onClick = onComplete)
-                .semantics(mergeDescendants = true) {
-                    contentDescription = "Complete ${state.name} workout, ${state.statusText}"
-                }
-        } else {
-            Modifier
+        when {
+            isWindow ->
+                Modifier
+                    .clickable(onClickLabel = null, role = Role.Button, onClick = onComplete)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "Complete ${state.name} workout, ${state.statusText}"
+                    }
+            state.canUndo ->
+                Modifier
+                    .clickable(onClickLabel = null, role = Role.Button, onClick = onUndo)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "Undo ${state.name} workout completion"
+                    }
+            else -> Modifier
         }
 
     Box(
@@ -59,23 +70,29 @@ fun StatusBox(
                 .then(clickModifier)
                 .padding(12.dp),
     ) {
-        when (state.phase) {
-            Phase.WINDOW ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    WindowBar(
-                        remainingText = state.statusText,
-                        remainingFraction = state.windowRemainingFraction,
-                        fillColor = colors.accent,
-                        trackColor = colors.barTrack,
-                        onBoxColor = colors.onBox,
-                    )
-                    Text(
-                        text = "Tap to complete",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onBox,
-                    )
+        if (isWindow) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WindowBar(
+                    remainingText = state.statusText,
+                    remainingFraction = state.windowRemainingFraction,
+                    fillColor = colors.accent,
+                    trackColor = colors.barTrack,
+                    onBoxColor = colors.onBox,
+                )
+                Text(
+                    text = "Tap to complete",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onBox,
+                )
+            }
+        } else {
+            Crossfade(targetState = state.canUndo, label = "undo-fade") { canUndo ->
+                if (canUndo) {
+                    UndoBox(textColor = colors.onBox)
+                } else {
+                    RestBox(nextWindowText = state.statusText, textColor = colors.onBox)
                 }
-            Phase.REST -> RestBox(nextWindowText = state.statusText, textColor = colors.onBox)
+            }
         }
     }
 }

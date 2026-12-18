@@ -11,9 +11,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -34,9 +31,7 @@ import com.example.tempo.ui.components.AccessibilityLiveRegion
 import com.example.tempo.ui.customexercise.CustomExerciseDialog
 import com.example.tempo.ui.customexercise.CustomExerciseMode
 import com.example.tempo.ui.theme.TempoTheme
-import kotlinx.coroutines.withTimeoutOrNull
 
-private const val UNDO_SNACKBAR_TIMEOUT_MILLIS = 5_000L
 private const val ADD_CUSTOM_BUTTON_HEIGHT_DP = 56
 
 @Composable
@@ -57,24 +52,9 @@ fun HomeRoute(
     }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
     var announcement by remember { mutableStateOf("") }
     var showAddDialog by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        viewModel.completionEvents.collect {
-            withTimeoutOrNull(UNDO_SNACKBAR_TIMEOUT_MILLIS) {
-                val result =
-                    snackbarHostState.showSnackbar(
-                        message = "Workout logged",
-                        actionLabel = "Undo",
-                        withDismissAction = false,
-                    )
-                if (result == SnackbarResult.ActionPerformed) viewModel.undo()
-            }
-        }
-    }
 
     LaunchedEffect(Unit) {
         viewModel.accessibilityAnnouncements.collect { announcement = it }
@@ -82,9 +62,9 @@ fun HomeRoute(
 
     HomeScreen(
         uiState = uiState,
-        snackbarHostState = snackbarHostState,
         announcement = announcement,
         onComplete = viewModel::completeSection,
+        onUndo = { viewModel.undo() },
         onOpenAppUpdates = onOpenAppUpdates,
         onOpenFaq = onOpenFaq,
         onOpenSettings = onOpenSettings,
@@ -131,8 +111,8 @@ fun HomeRoute(
 @Composable
 fun HomeScreen(
     uiState: HomeUiState,
-    snackbarHostState: SnackbarHostState,
     onComplete: (SectionId) -> Unit,
+    onUndo: (SectionId) -> Unit,
     onOpenAppUpdates: () -> Unit,
     onOpenFaq: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -149,7 +129,6 @@ fun HomeScreen(
                 modifier = Modifier.padding(top = 4.dp),
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         val hasCustomSection = uiState.sections.any { it.kind == SectionKind.CUSTOM }
         LazyColumn(
@@ -166,6 +145,7 @@ fun HomeScreen(
                     state = section,
                     colors = TempoTheme.sectionColors.setFor(section.colorKey),
                     onComplete = onComplete,
+                    onUndo = onUndo,
                     onEdit = if (section.kind == SectionKind.CUSTOM) onEditCustomSection else null,
                 )
             }

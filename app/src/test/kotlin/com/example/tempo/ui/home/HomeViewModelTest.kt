@@ -10,9 +10,12 @@ import com.example.tempo.domain.Section
 import com.example.tempo.domain.SectionId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
@@ -85,6 +88,30 @@ class HomeViewModelTest {
             val afterUndo = viewModel.uiState.value.sections.first { it.id == Section.CARDIO_ID }
             assertEquals(Phase.WINDOW, afterUndo.phase)
             assertEquals(0, afterUndo.streak)
+
+            collectJob.cancel()
+        }
+
+    @Test
+    fun `canUndo is set right after completion and clears once the undo window elapses`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val clock = FakeClock(now)
+            val viewModel = newViewModel(clock)
+            val collectJob = launch { viewModel.uiState.collect {} }
+            runCurrent()
+
+            viewModel.completeSection(Section.CARDIO_ID)
+            runCurrent()
+            val justCompleted = viewModel.uiState.value.sections.first { it.id == Section.CARDIO_ID }
+            assertTrue(justCompleted.canUndo)
+
+            val pastWindow = AppStateRepository.UNDO_WINDOW.plusSeconds(1)
+            clock.advanceBy(pastWindow)
+            advanceTimeBy(pastWindow.toMillis())
+            runCurrent()
+
+            val expired = viewModel.uiState.value.sections.first { it.id == Section.CARDIO_ID }
+            assertFalse(expired.canUndo)
 
             collectJob.cancel()
         }

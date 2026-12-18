@@ -24,24 +24,34 @@ class HomeViewModelAnnouncementsTest {
 
     private val now = Instant.parse("2026-01-01T00:00:00Z")
 
-    private fun newViewModel(clock: FakeClock): HomeViewModel {
-        val repository = AppStateRepository(FakeDataStore<AppState?>(null), clock)
+    private fun newViewModel(
+        clock: FakeClock,
+        initialState: AppState? = null,
+    ): HomeViewModel {
+        val repository = AppStateRepository(FakeDataStore(initialState), clock)
         return HomeViewModel(repository, clock)
     }
 
     @Test
     fun `leveling up announces it`() =
         runTest(mainDispatcherRule.dispatcher) {
-            val viewModel = newViewModel(FakeClock(now))
+            // One completion short of leveling up: dial at 2/3, still in WINDOW. A real level-up
+            // normally takes three full window/rest cycles (days apart) to reach this point, which
+            // ProgressionEngineTest already covers in isolation — seeding it here keeps this test
+            // focused on the announcement itself.
+            val seeded =
+                AppState.initial(now).let { state ->
+                    val strength = state.section(Section.STRENGTH_ID)
+                    state.withSection(strength.copy(state = strength.state.copy(dialSegments = 2)))
+                }
+            val viewModel = newViewModel(FakeClock(now), seeded)
             val collectJob = launch { viewModel.uiState.collect {} }
             val announcements = mutableListOf<String>()
             val announceJob = launch { viewModel.accessibilityAnnouncements.collect { announcements.add(it) } }
             runCurrent()
 
-            repeat(3) {
-                viewModel.completeSection(Section.STRENGTH_ID)
-                runCurrent()
-            }
+            viewModel.completeSection(Section.STRENGTH_ID)
+            runCurrent()
 
             assertTrue(announcements.any { it.contains("Strength") && it.contains("Level 2") })
 

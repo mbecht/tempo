@@ -1,7 +1,6 @@
 package com.example.tempo.ui.home
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -63,6 +62,23 @@ private val resting =
         statusText = "Next window in 18h",
     )
 
+private val awaitingUndo =
+    SectionUiState(
+        id = Section.FOCUS_ID,
+        kind = SectionKind.BUILT_IN,
+        name = "Focus",
+        colorKey = SectionColorKey.FOCUS,
+        iconKey = SectionIconKey.EYE,
+        level = 3,
+        streak = 8,
+        phase = Phase.REST,
+        dialFraction = 0f,
+        nextTickFraction = 1f / 3f,
+        windowRemainingFraction = 0f,
+        statusText = "Next window in 18h",
+        canUndo = true,
+    )
+
 private val levelFourFull =
     SectionUiState(
         id = Section.STRENGTH_ID,
@@ -102,6 +118,7 @@ private fun PreviewCard(state: SectionUiState) {
             state = state,
             colors = TempoTheme.sectionColors.setFor(state.colorKey),
             onComplete = {},
+            onUndo = {},
             modifier = Modifier.padding(16.dp),
             onEdit = if (state.kind == SectionKind.CUSTOM) ({}) else null,
         )
@@ -144,6 +161,18 @@ private fun RestingLightPreview() {
     TempoTheme(themeOption = ThemeOption.LIGHT) { PreviewCard(resting) }
 }
 
+@Preview(name = "Awaiting undo - Dark", showBackground = true)
+@Composable
+private fun AwaitingUndoDarkPreview() {
+    TempoTheme { PreviewCard(awaitingUndo) }
+}
+
+@Preview(name = "Awaiting undo - Light", showBackground = true)
+@Composable
+private fun AwaitingUndoLightPreview() {
+    TempoTheme(themeOption = ThemeOption.LIGHT) { PreviewCard(awaitingUndo) }
+}
+
 @Preview(name = "Level 4 full - Dark", showBackground = true)
 @Composable
 private fun LevelFourFullDarkPreview() {
@@ -174,8 +203,8 @@ private fun HomeScreenDarkPreview() {
     TempoTheme {
         HomeScreen(
             uiState = HomeUiState(sections = listOf(customSection, windowFull, windowNearlyEmpty, resting)),
-            snackbarHostState = SnackbarHostState(),
             onComplete = {},
+            onUndo = {},
             onOpenAppUpdates = {},
             onOpenFaq = {},
             onOpenSettings = {},
@@ -189,8 +218,8 @@ private fun HomeScreenLightPreview() {
     TempoTheme(themeOption = ThemeOption.LIGHT) {
         HomeScreen(
             uiState = HomeUiState(sections = listOf(customSection, windowFull, windowNearlyEmpty, resting)),
-            snackbarHostState = SnackbarHostState(),
             onComplete = {},
+            onUndo = {},
             onOpenAppUpdates = {},
             onOpenFaq = {},
             onOpenSettings = {},

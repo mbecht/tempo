@@ -8,18 +8,24 @@ import com.example.tempo.domain.AppState
 import com.example.tempo.domain.Clock
 import com.example.tempo.domain.SectionColorKey
 import com.example.tempo.domain.SectionId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Duration
+import java.time.Instant
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     private val repository: AppStateRepository,
     private val clock: Clock,
@@ -36,11 +42,40 @@ class HomeViewModel(
     private var lastCompletedSection: SectionId? = null
     private var suppressedUndoSection: SectionId? = null
 
+    /** The section awaiting undo (rule 3.6), while its 30-second window is still open. */
+    private val pendingUndo = MutableStateFlow<PendingUndo?>(null)
+
+    /** Ticks quickly while [pendingUndo] is set, so the status box flips back within the same
+     * second its undo window closes, instead of waiting for the next 60-second [ticker]. */
+    private val undoTicker: Flow<Unit> =
+        pendingUndo.flatMapLatest { pending ->
+            if (pending == null) {
+                flowOf(Unit)
+            } else {
+                flow {
+                    while (true) {
+                        emit(Unit)
+                        delay(UNDO_TICK_INTERVAL_MILLIS)
+                    }
+                }
+            }
+        }
+
     val uiState =
-        combine(repository.appState, ticker(tickIntervalMillis)) { appState, _ ->
+        combine(repository.appState, ticker(tickIntervalMillis), undoTicker) { appState, _, _ ->
             emitSectionEvents(appState)
             val now = clock.now()
-            HomeUiState(sections = appState.sections.map { it.toUiState(now) })
+            val pending = pendingUndo.value
+            if (pending != null && Duration.between(pending.completedAt, now) >= AppStateRepository.UNDO_WINDOW) {
+                pendingUndo.value = null
+            }
+            val stillPending = pendingUndo.value
+            HomeUiState(
+                sections =
+                    appState.sections.map {
+                        it.toUiState(now, canUndo = stillPending?.sectionId == it.id)
+                    },
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeUiState())
 
     /** Call from ON_RESUME: recalculates catch-up immediately instead of waiting for the next tick. */
@@ -52,6 +87,7 @@ class HomeViewModel(
         viewModelScope.launch {
             repository.complete(sectionId)
             lastCompletedSection = sectionId
+            pendingUndo.value = PendingUndo(sectionId, clock.now())
             _completionEvents.emit(sectionId)
         }
     }
@@ -62,6 +98,7 @@ class HomeViewModel(
             if (repository.undo() && section != null) {
                 suppressedUndoSection = section
             }
+            pendingUndo.value = null
         }
     }
 
@@ -131,9 +168,12 @@ class HomeViewModel(
             }
         }
 
+    private data class PendingUndo(val sectionId: SectionId, val completedAt: Instant)
+
     companion object {
         private const val TICK_INTERVAL_MILLIS = 60_000L
         private const val STOP_TIMEOUT_MILLIS = 5_000L
+        private const val UNDO_TICK_INTERVAL_MILLIS = 500L
     }
 }
 

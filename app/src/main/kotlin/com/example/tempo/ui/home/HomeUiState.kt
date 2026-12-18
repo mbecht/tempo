@@ -30,13 +30,19 @@ data class SectionUiState(
     /** 0f..1f: how much of the current window remains, anchored left (rule 4.1). Only meaningful in WINDOW. */
     val windowRemainingFraction: Float,
     val statusText: String,
+    /** True for the 30 seconds after this section's most recent completion (rule 3.6): the status box stays
+     * tappable to undo instead of showing the normal rest copy. */
+    val canUndo: Boolean = false,
     /** Only set for the [SectionKind.CUSTOM] section — the Edit dialog's prefill. */
     val windowDuration: Duration? = null,
     val restDuration: Duration? = null,
     val closingReminderEnabled: Boolean = false,
 )
 
-internal fun Section.toUiState(now: Instant): SectionUiState {
+internal fun Section.toUiState(
+    now: Instant,
+    canUndo: Boolean = false,
+): SectionUiState {
     val dialFraction = state.dialSegments / SectionState.DIAL_SEGMENT_COUNT.toFloat()
     val remaining = Duration.between(now, state.phaseEnd).let { if (it.isNegative) Duration.ZERO else it }
     val total = state.phaseDuration
@@ -75,6 +81,7 @@ internal fun Section.toUiState(now: Instant): SectionUiState {
         nextTickFraction = nextTick,
         windowRemainingFraction = windowRemainingFraction,
         statusText = statusText,
+        canUndo = canUndo,
         windowDuration = windowDuration,
         restDuration = restDuration,
         closingReminderEnabled = closingReminderEnabled,

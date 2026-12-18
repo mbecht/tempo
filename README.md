@@ -21,7 +21,9 @@ and no ads — reinstalling the app always starts fresh.
 - **One custom exercise.** Add your own section with its own name, accent color (from 5
   palette options) and independent window/rest timing, edit it at any time, or delete it — a
   changed duration only applies starting from its next cycle.
-- **Undo.** A 5-second undo window follows every completion, in case of a mis-tap.
+- **Undo.** A 30-second undo window follows every completion, in case of a mis-tap: the section's
+  status box stays tappable and reads "Tap to undo" until the window closes, then fades back to
+  its normal, non-tappable rest state.
 - **Notifications.** Optional, local-only alerts for "a workout window just opened" and
   "a window closes soon" (6 hours for built-ins, 30 minutes for the custom section), with a
   daily cap and automatic re-scheduling after a reboot, timezone change or long absence.
@@ -40,7 +42,7 @@ and no ads — reinstalling the app always starts fresh.
 | Action | How |
 |---|---|
 | Log a workout | Tap a section's colored window box while it reads "Tap to complete". |
-| Undo a completion | Tap **Undo** on the snackbar within 5 seconds of completing. |
+| Undo a completion | Tap the section's status box again within 30 seconds of completing, while it reads "Tap to undo". |
 | Add a custom exercise | Tap **+ Custom Exercise** above the built-in sections, fill in a name, color, window/rest time and optional closing reminder, then **Save**. |
 | Edit or delete the custom exercise | Tap the pencil icon next to its name. |
 | Change recovery/window lengths or notifications | Open **Settings** (gear icon, top right). |
